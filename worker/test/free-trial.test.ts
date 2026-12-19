@@ -163,35 +163,40 @@ function request(path: string, method = "GET", token?: string, body?: unknown) {
   });
 }
 
-test("Worker CORS permits only the JUDO Firebase Hosting origins and supported preflights", async () => {
+test("Worker CORS permits approved JUDO site origins and supported preflights", async () => {
   const worker = createTestWorker();
-  const origin = "https://judo-20058.web.app";
-  const publicResponse = await worker.fetch(new Request("https://worker.test/v1/plans", {
-    headers: { origin },
-  }), {});
-  assert.equal(publicResponse.headers.get("access-control-allow-origin"), origin);
-  assert.match(publicResponse.headers.get("vary") ?? "", /origin/i);
+  const allowedOrigins = [
+    "https://judo-20058.web.app",
+    "https://judo-alpha.vercel.app",
+  ];
+  for (const origin of allowedOrigins) {
+    const publicResponse = await worker.fetch(new Request("https://worker.test/v1/plans", {
+      headers: { origin },
+    }), {});
+    assert.equal(publicResponse.headers.get("access-control-allow-origin"), origin);
+    assert.match(publicResponse.headers.get("vary") ?? "", /origin/i);
 
-  const preflight = await worker.fetch(new Request("https://worker.test/v1/admin/plans", {
-    method: "OPTIONS",
-    headers: {
-      origin,
-      "access-control-request-method": "PUT",
-      "access-control-request-headers": "authorization, content-type",
-    },
-  }), {});
-  assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+    const preflight = await worker.fetch(new Request("https://worker.test/v1/admin/plans", {
+      method: "OPTIONS",
+      headers: {
+        origin,
+        "access-control-request-method": "PUT",
+        "access-control-request-headers": "authorization, content-type",
+      },
+    }), {});
+    assert.equal(preflight.status, 204);
+    assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
 
-  const unsupportedHeader = await worker.fetch(new Request("https://worker.test/v1/admin/plans", {
-    method: "OPTIONS",
-    headers: {
-      origin,
-      "access-control-request-method": "PUT",
-      "access-control-request-headers": "x-untrusted-header",
-    },
-  }), {});
-  assert.equal(unsupportedHeader.status, 400);
+    const unsupportedHeader = await worker.fetch(new Request("https://worker.test/v1/admin/plans", {
+      method: "OPTIONS",
+      headers: {
+        origin,
+        "access-control-request-method": "PUT",
+        "access-control-request-headers": "x-untrusted-header",
+      },
+    }), {});
+    assert.equal(unsupportedHeader.status, 400);
+  }
 
   const untrustedOrigin = await worker.fetch(new Request("https://worker.test/v1/plans", {
     method: "OPTIONS",

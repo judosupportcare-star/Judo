@@ -187,6 +187,7 @@ const paymentStatuses = new Set([
 const corsAllowedOrigins = new Set([
   "https://judo-20058.web.app",
   "https://judo-20058.firebaseapp.com",
+  "https://judo-alpha.vercel.app",
 ]);
 const corsAllowedMethods = new Set(["GET", "POST", "PUT", "DELETE"]);
 const corsAllowedHeaders = new Set(["authorization", "content-type", "idempotency-key"]);
