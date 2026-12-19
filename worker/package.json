@@ -1,0 +1,17 @@
+{
+  "name": "judo-payment-api-local",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "wrangler": "^4.0.0"
+  },
+  "dependencies": {
+    "jose": "^6.2.18"
+  }
+}

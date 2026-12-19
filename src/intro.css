@@ -1,0 +1,734 @@
+.judo-intro {
+  --intro-red: #e84535;
+  --intro-ink: #171615;
+  --intro-cream: #f4ebdd;
+  --intro-white: #fffdf8;
+  position: fixed;
+  z-index: 1000;
+  inset: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--intro-white);
+  background:
+    radial-gradient(ellipse at 50% 47%, rgba(232, 69, 53, 0.13), transparent 46%),
+    var(--intro-ink);
+}
+
+.judo-intro::before,
+.judo-intro::after {
+  position: absolute;
+  z-index: 0;
+  content: "";
+  pointer-events: none;
+}
+
+.judo-intro::before {
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(23, 22, 21, 0.68), transparent 22% 78%, rgba(23, 22, 21, 0.62)),
+    radial-gradient(ellipse at 50% 50%, transparent 42%, rgba(0, 0, 0, 0.68) 100%);
+}
+
+.judo-intro::after {
+  inset: 0;
+  background-image: radial-gradient(rgba(255, 253, 248, 0.13) 0.45px, transparent 0.8px);
+  background-size: 4px 4px;
+  opacity: 0.12;
+}
+
+.judo-intro__light {
+  position: absolute;
+  z-index: 0;
+  top: 48%;
+  left: 50%;
+  width: min(74vw, 900px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--intro-red);
+  filter: blur(145px);
+  opacity: 0.18;
+  transform: translate(-50%, -50%);
+  animation: judo-light-breathe 8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.judo-intro__universe {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  overflow: hidden;
+  perspective: 1500px;
+  perspective-origin: 50% 46%;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  transition: transform 1100ms cubic-bezier(0.16, 1, 0.3, 1), opacity 700ms ease;
+}
+
+.judo-intro__card {
+  position: absolute;
+  top: var(--card-y);
+  left: var(--card-x);
+  z-index: var(--card-layer);
+  width: clamp(60px, 8vw, 112px);
+  aspect-ratio: 29 / 40;
+  transform: translate3d(
+    calc(-50% + var(--pointer-x, 0px)),
+    calc(-50% + var(--pointer-y, 0px)),
+    var(--card-depth)
+  );
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 22px 24px rgba(0, 0, 0, 0.45));
+  will-change: transform;
+}
+
+.judo-intro__card:nth-child(1) {
+  --card-x: 9%;
+  --card-y: 30%;
+}
+
+.judo-intro__card:nth-child(2) {
+  --card-x: 91%;
+  --card-y: 25%;
+}
+
+.judo-intro__card:nth-child(3) {
+  --card-x: 15%;
+  --card-y: 53%;
+}
+
+.judo-intro__card:nth-child(4) {
+  --card-x: 85%;
+  --card-y: 53%;
+}
+
+.judo-intro__card:nth-child(5) {
+  --card-x: 9%;
+  --card-y: 79%;
+}
+
+.judo-intro__card:nth-child(6) {
+  --card-x: 87%;
+  --card-y: 78%;
+}
+
+.judo-intro__card:nth-child(7) {
+  --card-x: 34%;
+  --card-y: 14%;
+}
+
+.judo-intro__card:nth-child(8) {
+  --card-x: 66%;
+  --card-y: 86%;
+}
+
+.judo-card__float,
+.judo-card__tilt,
+.judo-card__turn {
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.judo-card__float {
+  animation: judo-card-float var(--float-duration) ease-in-out var(--float-delay) infinite alternate;
+}
+
+.judo-card__tilt {
+  transform: rotateX(calc(var(--base-tilt-x) + var(--pointer-tilt-y, 0deg)))
+    rotateY(calc(var(--base-tilt-y) + var(--pointer-tilt-x, 0deg)));
+  transition: transform 550ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.judo-card__turn {
+  animation: judo-card-turn var(--turn-duration) cubic-bezier(0.42, 0, 0.58, 1) var(--turn-delay) infinite alternate;
+}
+
+.judo-card__face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: clamp(9px, 1.15vw, 16px);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.judo-card__back {
+  transform: rotateY(180deg) translateZ(1px);
+}
+
+.judo-card__artwork {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.judo-intro__glass {
+  position: absolute;
+  z-index: 1;
+  top: 49%;
+  left: 50%;
+  display: grid;
+  width: clamp(250px, 37vw, 500px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 253, 248, 0.36);
+  border-radius: 50%;
+  background:
+    radial-gradient(ellipse at 28% 22%, rgba(255, 253, 248, 0.34), transparent 18%),
+    radial-gradient(ellipse at 70% 78%, rgba(232, 69, 53, 0.2), transparent 34%),
+    linear-gradient(142deg, rgba(255, 253, 248, 0.1), rgba(255, 253, 248, 0.015) 46%, rgba(255, 253, 248, 0.12));
+  box-shadow:
+    inset 0 0 55px rgba(255, 253, 248, 0.12),
+    inset -28px -24px 65px rgba(232, 69, 53, 0.1),
+    0 0 70px rgba(232, 69, 53, 0.12);
+  transform: translate(-50%, -50%) rotateX(7deg);
+  backdrop-filter: blur(2px) saturate(1.3);
+  -webkit-backdrop-filter: blur(2px) saturate(1.3);
+  animation: judo-glass-drift 9s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.judo-intro__glass::before,
+.judo-intro__glass::after {
+  position: absolute;
+  inset: 8%;
+  border: 1px solid rgba(255, 253, 248, 0.24);
+  border-radius: 50%;
+  content: "";
+}
+
+.judo-intro__glass::before {
+  transform: rotateX(68deg) rotateZ(-24deg);
+  box-shadow: 0 0 22px rgba(255, 253, 248, 0.1);
+}
+
+.judo-intro__glass::after {
+  inset: 0;
+  border-color: rgba(255, 253, 248, 0.1);
+  background: linear-gradient(115deg, transparent 39%, rgba(255, 253, 248, 0.16) 43%, transparent 47%);
+  mask-image: radial-gradient(ellipse, #000 44%, transparent 73%);
+}
+
+.judo-intro__glass-orbit {
+  position: absolute;
+  inset: 19% -6%;
+  border: 1px solid rgba(255, 253, 248, 0.26);
+  border-radius: 50%;
+  transform: rotate(-31deg);
+}
+
+.judo-intro__glass-glint {
+  position: absolute;
+  top: 15%;
+  left: 22%;
+  width: 20%;
+  height: 8%;
+  border-radius: 50%;
+  background: rgba(255, 253, 248, 0.42);
+  filter: blur(13px);
+  transform: rotate(-32deg);
+}
+
+.judo-intro__header {
+  position: absolute;
+  z-index: 6;
+  top: max(24px, env(safe-area-inset-top));
+  right: clamp(20px, 4vw, 64px);
+  left: clamp(20px, 4vw, 64px);
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.judo-intro__brand {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+}
+
+.judo-intro__logo {
+  display: block;
+  width: clamp(128px, 15vw, 190px);
+  height: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px rgba(244, 235, 221, 0.16));
+}
+
+.judo-intro__brand > span,
+.judo-intro__eyebrow,
+.judo-intro__swipe-label,
+.judo-intro__enter-caption {
+  font-family: "DM Mono", monospace;
+  text-transform: uppercase;
+}
+
+.judo-intro__brand > span {
+  padding-left: 4px;
+  color: rgba(244, 235, 221, 0.74);
+  font-size: 8px;
+  letter-spacing: 0.22em;
+}
+
+.judo-intro__swipe:focus-visible {
+  outline: none;
+  border-color: rgba(255, 253, 248, 0.58);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.3),
+    0 12px 34px rgba(0, 0, 0, 0.48),
+    0 0 0 3px rgba(232, 69, 53, 0.28),
+    0 0 32px rgba(232, 69, 53, 0.32);
+}
+
+.judo-intro__copy {
+  position: absolute;
+  z-index: 4;
+  top: 49%;
+  left: 50%;
+  width: min(82vw, 980px);
+  background: transparent;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: none;
+}
+
+.judo-intro__eyebrow {
+  margin: 0 0 clamp(16px, 2vw, 27px);
+  color: var(--intro-cream);
+  font-size: clamp(8px, 0.72vw, 10px);
+  letter-spacing: 0.22em;
+  opacity: 0.76;
+}
+
+.judo-intro__headline {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  margin: 0;
+  color: var(--intro-white);
+  background: transparent;
+  font: 600 clamp(38px, 6.5vw, 84px)/0.9 "Space Grotesk", sans-serif;
+  letter-spacing: -0.085em;
+  text-shadow: none;
+}
+
+.judo-intro__headline span {
+  display: block;
+  max-width: 100%;
+  background: transparent;
+  text-align: center;
+}
+
+.judo-intro__headline span[hidden] {
+  display: none;
+}
+
+.judo-intro__headline.is-revealing span {
+  animation: judo-type-reveal 700ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.judo-intro__headline.is-revealing span:nth-child(2) {
+  animation-delay: 90ms;
+}
+
+.judo-intro__swipe-dock {
+  position: absolute;
+  z-index: 7;
+  right: 0;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  left: 0;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.judo-intro__swipe {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  min-width: 216px;
+  height: 54px;
+  padding: 6px 6px 6px 26px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 253, 248, 0.24);
+  border-radius: 999px;
+  color: var(--intro-white);
+  background: linear-gradient(135deg, rgba(255, 253, 248, 0.12), rgba(232, 69, 53, 0.14) 55%, rgba(23, 22, 21, 0.68));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.26),
+    inset 0 -1px 0 rgba(232, 69, 53, 0.2),
+    0 14px 36px rgba(0, 0, 0, 0.45),
+    0 0 28px rgba(232, 69, 53, 0.2);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  cursor: pointer;
+  touch-action: none;
+  font: 600 11.5px/1 "Space Grotesk", sans-serif;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  transition: transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1), border-color 240ms ease, box-shadow 240ms ease, background 240ms ease;
+}
+
+.judo-intro__swipe:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 253, 248, 0.48);
+  background: linear-gradient(135deg, rgba(255, 253, 248, 0.17), rgba(232, 69, 53, 0.28) 58%, rgba(23, 22, 21, 0.64));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 253, 248, 0.34),
+    0 18px 42px rgba(0, 0, 0, 0.52),
+    0 0 38px rgba(232, 69, 53, 0.42);
+}
+
+.judo-intro__swipe:active,
+.judo-intro__swipe.is-dragging {
+  cursor: grabbing;
+  transform: translateY(0) scale(0.985);
+}
+
+.judo-intro__swipe.is-ready {
+  border-color: rgba(255, 210, 204, 0.72);
+  color: var(--intro-white);
+  background: linear-gradient(135deg, #e84535 0%, #b52019 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 16px 40px rgba(0, 0, 0, 0.5),
+    0 0 46px rgba(232, 69, 53, 0.68);
+}
+
+.judo-intro__swipe-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(110deg, transparent 34%, rgba(255, 253, 248, 0.22) 50%, transparent 66%);
+  transform: translateX(-115%);
+  animation: judo-swipe-sheen 4.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.judo-intro__swipe-text {
+  position: relative;
+  z-index: 1;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.28);
+}
+
+.judo-intro__chevrons {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 253, 248, 0.28);
+  border-radius: 50%;
+  color: var(--intro-white);
+  background: linear-gradient(135deg, #ef5343 0%, #c8281e 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 4px 16px rgba(232, 69, 53, 0.42);
+  transform: translateY(calc(var(--swipe-offset, 0px) * 0.2));
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1), background 220ms ease, color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.judo-intro__swipe:hover .judo-intro__chevrons {
+  border-color: rgba(255, 253, 248, 0.65);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 22px rgba(232, 69, 53, 0.65);
+}
+
+.judo-intro__swipe.is-ready .judo-intro__chevrons {
+  color: var(--intro-ink);
+  border-color: transparent;
+  background: var(--intro-white);
+  box-shadow: 0 4px 18px rgba(255, 253, 248, 0.35);
+}
+
+.judo-intro__chevrons svg {
+  display: block;
+  animation: judo-chevron 1.8s ease-in-out infinite;
+}
+
+.judo-intro__swipe-label {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 1px 0 0;
+  color: var(--intro-white);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+}
+
+.judo-intro__swipe-label span {
+  color: rgba(244, 235, 221, 0.56);
+  font-size: 7px;
+  letter-spacing: 0.12em;
+}
+
+.judo-intro__enter-caption {
+  margin: 0;
+  color: rgba(244, 235, 221, 0.54);
+  font-size: 7px;
+  letter-spacing: 0.18em;
+}
+
+.judo-intro__transition {
+  position: absolute;
+  z-index: 8;
+  bottom: max(57px, calc(env(safe-area-inset-bottom) + 35px));
+  left: 50%;
+  width: 36px;
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 253, 248, 0.8);
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(255, 253, 248, 0.8), transparent 28%),
+    var(--intro-red);
+  box-shadow: 0 0 45px rgba(232, 69, 53, 0.68);
+  opacity: 0;
+  transform: translate(-50%, 50%) scale(0.4);
+  transition:
+    transform 1150ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 350ms ease,
+    border-radius 850ms ease;
+  pointer-events: none;
+}
+
+.judo-intro.is-entering .judo-intro__transition {
+  border-radius: 0;
+  opacity: 1;
+  transform: translate(-50%, 50%) scale(110);
+}
+
+.judo-intro.is-entering .judo-intro__universe,
+.judo-intro.is-entering .judo-intro__glass,
+.judo-intro.is-entering .judo-intro__copy,
+.judo-intro.is-entering .judo-intro__header,
+.judo-intro.is-entering .judo-intro__swipe-dock {
+  opacity: 0;
+  transition: opacity 450ms ease;
+}
+
+.judo-intro.is-entering .judo-intro__universe {
+  transform: scale(1.16);
+}
+
+@keyframes judo-light-breathe {
+  to {
+    opacity: 0.32;
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+}
+
+@keyframes judo-glass-drift {
+  to {
+    transform: translate(-50%, -51%) rotateX(-4deg) rotateY(7deg);
+  }
+}
+
+@keyframes judo-card-float {
+  from {
+    transform: translate3d(0, 7px, 0) rotateZ(var(--card-roll));
+  }
+  to {
+    transform: translate3d(0, -19px, 0) rotateZ(calc(var(--card-roll) + 4deg));
+  }
+}
+
+@keyframes judo-card-turn {
+  from {
+    transform: rotateY(0deg);
+  }
+  to {
+    transform: rotateY(180deg);
+  }
+}
+
+@keyframes judo-type-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(0.24em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes judo-chevron {
+  0%,
+  100% {
+    transform: translateY(1.5px);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes judo-swipe-sheen {
+  0%,
+  55% {
+    transform: translateX(-115%);
+  }
+  100% {
+    transform: translateX(115%);
+  }
+}
+
+@media (max-width: 700px) {
+  .judo-intro__header {
+    top: max(18px, env(safe-area-inset-top));
+    right: 17px;
+    left: 17px;
+  }
+
+  .judo-intro__logo {
+    width: 124px;
+  }
+
+  .judo-intro__glass {
+    top: 49%;
+    width: min(70vw, 330px);
+  }
+
+  .judo-intro__copy {
+    top: 48%;
+    width: 88vw;
+  }
+
+  .judo-intro__eyebrow {
+    margin-bottom: 17px;
+    font-size: 7px;
+    letter-spacing: 0.16em;
+  }
+
+  .judo-intro__headline {
+    font-size: clamp(32px, 8.4vw, 52px);
+    line-height: 0.95;
+  }
+
+  .judo-intro__card {
+    width: clamp(54px, 15vw, 72px);
+  }
+
+  .judo-intro__card:nth-child(1) {
+    --card-x: 14%;
+    --card-y: 24%;
+  }
+
+  .judo-intro__card:nth-child(2) {
+    --card-x: 86%;
+    --card-y: 24%;
+  }
+
+  .judo-intro__card:nth-child(3) {
+    --card-x: 13%;
+    --card-y: 45%;
+  }
+
+  .judo-intro__card:nth-child(4) {
+    --card-x: 83%;
+    --card-y: 45%;
+  }
+
+  .judo-intro__card:nth-child(5) {
+    --card-x: 13%;
+    --card-y: 67%;
+  }
+
+  .judo-intro__card:nth-child(6) {
+    --card-x: 78%;
+    --card-y: 67%;
+  }
+
+  .judo-intro__card:nth-child(7) {
+    --card-x: 30%;
+    --card-y: 12%;
+  }
+
+  .judo-intro__card:nth-child(8) {
+    --card-x: 86%;
+    --card-y: 83%;
+  }
+
+  .judo-intro__swipe-dock {
+    bottom: max(16px, env(safe-area-inset-bottom));
+    gap: 10px;
+  }
+
+  .judo-intro__swipe {
+    min-width: 196px;
+    height: 48px;
+    padding: 5px 5px 5px 22px;
+    gap: 14px;
+    font-size: 10.5px;
+  }
+
+  .judo-intro__chevrons {
+    width: 36px;
+    height: 36px;
+  }
+
+  .judo-intro__swipe-label {
+    gap: 7px;
+    font-size: 8px;
+  }
+
+  .judo-intro__swipe-label span {
+    font-size: 6px;
+  }
+
+  .judo-intro__enter-caption {
+    font-size: 6px;
+  }
+
+  .judo-intro__transition {
+    bottom: max(48px, calc(env(safe-area-inset-bottom) + 28px));
+    width: 30px;
+  }
+}
+
+@media (max-width: 360px) {
+  .judo-intro__card {
+    width: 52px;
+  }
+
+  .judo-intro__headline {
+    font-size: 31px;
+  }
+
+  .judo-intro__brand > span {
+    font-size: 7px;
+  }
+
+  .judo-intro__logo {
+    width: 110px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .judo-intro *,
+  .judo-intro *::before,
+  .judo-intro *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .judo-intro__card {
+    transform: translate3d(-50%, -50%, var(--card-depth));
+  }
+
+  .judo-card__float,
+  .judo-card__turn {
+    animation: none;
+  }
+}

@@ -1,0 +1,1887 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function hasAdminClaim() {
+      return isSignedIn() && request.auth.token.admin == true;
+    }
+
+    function adminRole() {
+      return ('role' in request.auth.token) ? request.auth.token.role : 'admin';
+    }
+
+    function isKnownAdmin() {
+      return hasAdminClaim()
+        && adminRole() in ['owner', 'admin', 'support'];
+    }
+
+    function isOwner() {
+      return isKnownAdmin() && adminRole() == 'owner';
+    }
+
+    function isContentManager() {
+      return isKnownAdmin() && adminRole() in ['owner', 'admin'];
+    }
+
+    function canReadDashboardData() {
+      return isKnownAdmin();
+    }
+
+    function ownsCustomerProfile(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function validCardReportReason(reason) {
+      return reason in [
+        'Incorrect or confusing question',
+        'Inappropriate content',
+        'Typo or grammatical mistake',
+        'Repeated question',
+        'Suggestion to improve this card',
+        'Something else'
+      ];
+    }
+
+    function validCardReportStatus(status) {
+      return status in ['new', 'reviewing', 'resolved', 'dismissed'];
+    }
+
+    function validCardReportCardContext(data) {
+      return (
+          data.cardId is string
+          && data.cardId.matches('^[A-Za-z0-9_-]{1,128}$')
+          && data.cardNumber is int
+          && data.cardNumber >= 1
+          && data.cardNumber <= 100000
+          && data.category in ['Truth', 'Dare']
+          && data.cardContent is string
+          && data.cardContent.size() > 0
+          && data.cardContent.size() <= 280
+        )
+        || (
+          data.cardId == null
+          && data.cardNumber == null
+          && data.category == null
+          && data.cardContent == null
+        );
+    }
+
+    function validCardReport(reportId, data) {
+      return isSignedIn()
+        && data.keys().hasAll([
+          'reportId',
+          'cardId',
+          'cardNumber',
+          'category',
+          'cardContent',
+          'reason',
+          'comment',
+          'customerId',
+          'customerName',
+          'gameId',
+          'status',
+          'submittedAt',
+          'statusUpdatedAt',
+          'statusUpdatedBy',
+          'lastStatusEventId'
+        ])
+        && data.keys().hasOnly([
+          'reportId',
+          'cardId',
+          'cardNumber',
+          'category',
+          'cardContent',
+          'reason',
+          'comment',
+          'customerId',
+          'customerName',
+          'gameId',
+          'status',
+          'submittedAt',
+          'statusUpdatedAt',
+          'statusUpdatedBy',
+          'lastStatusEventId'
+        ])
+        && reportId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && data.reportId == reportId
+        && validCardReportCardContext(data)
+        && validCardReportReason(data.reason)
+        && data.comment is string
+        && data.comment.size() <= 1000
+        && data.customerId == request.auth.uid
+        && data.customerName is string
+        && data.customerName.size() <= 120
+        && data.gameId is string
+        && data.gameId.matches('^[A-Za-z0-9_-]{1,100}$')
+        && data.status == 'new'
+        && data.submittedAt == request.time
+        && data.statusUpdatedAt == request.time
+        && data.statusUpdatedBy == request.auth.uid
+        && data.lastStatusEventId == '';
+    }
+
+    function validCardReportStatusUpdate(reportId) {
+      let eventId = request.resource.data.lastStatusEventId;
+      let eventPath = /databases/$(database)/documents/cardReports/$(reportId)/statusHistory/$(eventId);
+      return isContentManager()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'statusUpdatedAt',
+          'statusUpdatedBy',
+          'lastStatusEventId'
+        ])
+        && validCardReportStatus(request.resource.data.status)
+        && request.resource.data.status != resource.data.status
+        && request.resource.data.statusUpdatedAt == request.time
+        && request.resource.data.statusUpdatedBy == request.auth.uid
+        && eventId is string
+        && eventId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && existsAfter(eventPath)
+        && getAfter(eventPath).data.reportId == reportId
+        && getAfter(eventPath).data.eventId == eventId
+        && getAfter(eventPath).data.previousStatus == resource.data.status
+        && getAfter(eventPath).data.status == request.resource.data.status
+        && getAfter(eventPath).data.changedBy == request.auth.uid
+        && getAfter(eventPath).data.changedAt == request.time;
+    }
+
+    function validCardReportStatusEvent(reportId, eventId) {
+      let reportPath = /databases/$(database)/documents/cardReports/$(reportId);
+      let previousReport = get(reportPath).data;
+      let updatedReport = getAfter(reportPath).data;
+      return isContentManager()
+        && request.resource.data.keys().hasAll([
+          'eventId',
+          'reportId',
+          'previousStatus',
+          'status',
+          'changedBy',
+          'changedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'eventId',
+          'reportId',
+          'previousStatus',
+          'status',
+          'changedBy',
+          'changedAt'
+        ])
+        && eventId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && request.resource.data.eventId == eventId
+        && request.resource.data.reportId == reportId
+        && validCardReportStatus(request.resource.data.previousStatus)
+        && validCardReportStatus(request.resource.data.status)
+        && request.resource.data.status != request.resource.data.previousStatus
+        && request.resource.data.changedBy == request.auth.uid
+        && request.resource.data.changedAt == request.time
+        && previousReport.status == request.resource.data.previousStatus
+        && updatedReport.status == request.resource.data.status
+        && updatedReport.lastStatusEventId == eventId
+        && updatedReport.statusUpdatedAt == request.time
+        && updatedReport.statusUpdatedBy == request.auth.uid;
+    }
+
+    function validCustomerProfile(userId, data) {
+      return ownsCustomerProfile(userId)
+        && data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt', 'name'])
+        && data.email is string
+        && data.email.size() <= 254
+        && data.email == request.auth.token.email
+        && data.createdAt == request.time
+        && (!('name' in data)
+          || (data.name is string && data.name.size() <= 120));
+    }
+
+    function validCustomerProfileNameUpdate(userId) {
+      return ownsCustomerProfile(userId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'updatedAt'])
+        && 'name' in request.resource.data
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function validMetadata(data) {
+      return data.version is int
+        && data.version > 0
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function validOptionalText(data, field, maxLength) {
+      return !(field in data)
+        || (data[field] is string && data[field].size() <= maxLength);
+    }
+
+    function validSafeHref(value) {
+      return value is string
+        && value.size() <= 300
+        && (value.matches('^#[A-Za-z0-9_-]{1,64}$')
+          || value.matches('^https://[^\\s]+$'));
+    }
+
+    function validSiteContent(data) {
+      return data.content is map
+        && data.content.keys().hasOnly([
+          'heroTitle',
+          'heroBody',
+          'heroCtaLabel',
+          'heroCtaHref',
+          'aboutHeading',
+          'aboutBody',
+          'howToPlayIntro',
+          'noticeText'
+        ])
+        && validOptionalText(data.content, 'heroTitle', 160)
+        && validOptionalText(data.content, 'heroBody', 1200)
+        && validOptionalText(data.content, 'heroCtaLabel', 80)
+        && (!('heroCtaHref' in data.content)
+          || validSafeHref(data.content.heroCtaHref))
+        && validOptionalText(data.content, 'aboutHeading', 160)
+        && validOptionalText(data.content, 'aboutBody', 2400)
+        && validOptionalText(data.content, 'howToPlayIntro', 1200)
+        && validOptionalText(data.content, 'noticeText', 500);
+    }
+
+    function validHowToPlayStepAt(steps, index) {
+      return steps.size() <= index
+        || (steps[index] is map
+          && steps[index].keys().hasAll(['id', 'title', 'description'])
+          && steps[index].keys().hasOnly(['id', 'title', 'description'])
+          && steps[index].id is string
+          && steps[index].id.matches('^[A-Za-z0-9_-]{1,64}$')
+          && steps[index].title is string
+          && steps[index].title.size() > 0
+          && steps[index].title.size() <= 120
+          && steps[index].description is string
+          && steps[index].description.size() > 0
+          && steps[index].description.size() <= 1200);
+    }
+
+    function validHowToPlayContent(content) {
+      let steps = content.steps;
+      return content is map
+        && content.keys().hasAll([
+          'heading',
+          'introduction',
+          'steps',
+          'truthInstruction',
+          'dareInstruction',
+          'penaltyInstruction'
+        ])
+        && content.keys().hasOnly([
+          'heading',
+          'introduction',
+          'steps',
+          'truthInstruction',
+          'dareInstruction',
+          'penaltyInstruction'
+        ])
+        && content.heading is string
+        && content.heading.size() > 0
+        && content.heading.size() <= 160
+        && content.introduction is string
+        && content.introduction.size() > 0
+        && content.introduction.size() <= 1200
+        && steps is list
+        && steps.size() >= 1
+        && steps.size() <= 12
+        && validHowToPlayStepAt(steps, 0)
+        && validHowToPlayStepAt(steps, 1)
+        && validHowToPlayStepAt(steps, 2)
+        && validHowToPlayStepAt(steps, 3)
+        && validHowToPlayStepAt(steps, 4)
+        && validHowToPlayStepAt(steps, 5)
+        && validHowToPlayStepAt(steps, 6)
+        && validHowToPlayStepAt(steps, 7)
+        && validHowToPlayStepAt(steps, 8)
+        && validHowToPlayStepAt(steps, 9)
+        && validHowToPlayStepAt(steps, 10)
+        && validHowToPlayStepAt(steps, 11)
+        && content.truthInstruction is string
+        && content.truthInstruction.size() > 0
+        && content.truthInstruction.size() <= 1200
+        && content.dareInstruction is string
+        && content.dareInstruction.size() > 0
+        && content.dareInstruction.size() <= 1200
+        && content.penaltyInstruction is string
+        && content.penaltyInstruction.size() <= 2000;
+    }
+
+    function validSiteDraft(contentId, data) {
+      return data.keys().hasAll(['content', 'version', 'updatedAt', 'updatedBy'])
+        && data.keys().hasOnly(['content', 'version', 'updatedAt', 'updatedBy'])
+        && (contentId == 'how-to-play'
+          ? validHowToPlayContent(data.content)
+          : validSiteContent(data))
+        && validMetadata(data);
+    }
+
+    function matchesPolicyDraft(policyId, publishedData) {
+      let draftPath = /databases/$(database)/documents/policyDrafts/$(policyId);
+      let draft = getAfter(draftPath).data;
+      return matchesDraft(draftPath, publishedData)
+        && draft.title == publishedData.title
+        && draft.introduction == publishedData.introduction
+        && draft.body == publishedData.body;
+    }
+
+    function validSocialLinkBase(data) {
+      return data.platformName is string
+        && data.platformName.size() > 0
+        && data.platformName.size() <= 80
+        && data.url is string
+        && data.url.size() > 0
+        && data.url.size() <= 2048
+        && data.url.matches('^https://[^\\s]+$')
+        && data.enabled is bool
+        && (!data.keys().hasAny(['iconKey'])
+          || (data.iconKey is string
+            && data.iconKey in ['instagram', 'youtube', 'facebook', 'tiktok', 'linkedin', 'x', 'website']))
+        && validMetadata(data);
+    }
+
+    function validSocialLinkIdentity(linkId, data) {
+      return !data.keys().hasAny(['iconKey'])
+        || data.iconKey != 'instagram'
+        || linkId == 'instagram'
+        || exists(/databases/$(database)/documents/socialLinkDrafts/$(linkId))
+        || exists(/databases/$(database)/documents/publishedSocialLinks/$(linkId));
+    }
+
+    function validSocialLinkDraft(data) {
+      return data.keys().hasAll([
+          'platformName',
+          'url',
+          'enabled',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'platformName',
+          'url',
+          'enabled',
+          'version',
+          'updatedAt',
+          'updatedBy',
+          'iconKey'
+        ])
+        && validSocialLinkBase(data);
+    }
+
+    function validPublishedSocialLink(data) {
+      return data.keys().hasAll([
+          'platformName',
+          'url',
+          'enabled',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'platformName',
+          'url',
+          'enabled',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy',
+          'iconKey'
+        ])
+        && data.publishedAt is timestamp
+        && validSocialLinkBase(data);
+    }
+
+    function matchesSocialLinkDraft(linkId, publishedData) {
+      let draftPath = /databases/$(database)/documents/socialLinkDrafts/$(linkId);
+      let draft = getAfter(draftPath).data;
+      return matchesDraft(draftPath, publishedData)
+        && draft.platformName == publishedData.platformName
+        && draft.url == publishedData.url
+        && draft.enabled == publishedData.enabled
+        && draft.keys().hasAny(['iconKey']) == publishedData.keys().hasAny(['iconKey'])
+        && (!publishedData.keys().hasAny(['iconKey']) || draft.iconKey == publishedData.iconKey);
+    }
+
+    function matchesDraft(draftPath, publishedData) {
+      return existsAfter(draftPath)
+        && getAfter(draftPath).data.version == publishedData.version
+        && getAfter(draftPath).data.updatedAt == request.time
+        && getAfter(draftPath).data.updatedBy == request.auth.uid
+        && publishedData.updatedAt == request.time
+        && publishedData.updatedBy == request.auth.uid;
+    }
+
+    function matchesSiteDraft(contentId, publishedData) {
+      let draftPath = /databases/$(database)/documents/siteContentDrafts/$(contentId);
+      return matchesDraft(draftPath, publishedData)
+        && getAfter(draftPath).data.content == publishedData.content;
+    }
+
+    function validPublishedSiteContent(contentId, data) {
+      return data.keys().hasAll([
+          'content',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'content',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.publishedAt is timestamp
+        && (contentId == 'how-to-play'
+          ? validHowToPlayContent(data.content)
+          : validSiteContent(data))
+        && validMetadata(data);
+    }
+
+    function validPenaltyCardContent(data, published) {
+      return data.keys().hasAll([
+          'cardNumber',
+          'challenges',
+          'active',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly(published
+          ? ['cardNumber', 'challenges', 'challengeFontScale', 'active', 'version', 'publishedAt', 'updatedAt', 'updatedBy']
+          : ['cardNumber', 'challenges', 'challengeFontScale', 'active', 'version', 'updatedAt', 'updatedBy'])
+        && data.cardNumber is int
+        && data.cardNumber >= 1
+        && data.cardNumber <= 100000
+        && (!data.keys().hasAny(['challengeFontScale'])
+          || (data.challengeFontScale is int
+            && data.challengeFontScale >= 100
+            && data.challengeFontScale <= 160))
+        && data.challenges is list
+        && data.challenges.size() == 3
+        && data.challenges[0] is string
+        && data.challenges[0].size() > 0
+        && data.challenges[0].size() <= 240
+        && data.challenges[1] is string
+        && data.challenges[1].size() > 0
+        && data.challenges[1].size() <= 240
+        && data.challenges[2] is string
+        && data.challenges[2].size() > 0
+        && data.challenges[2].size() <= 240
+        && data.active is bool
+        && (!published || data.publishedAt == request.time)
+        && validMetadata(data);
+    }
+
+    function matchesPenaltyCardDraft(cardId, publishedData) {
+      let draftPath = /databases/$(database)/documents/penaltyCardDrafts/$(cardId);
+      let draft = getAfter(draftPath).data;
+      return matchesDraft(draftPath, publishedData)
+        && draft.cardNumber == publishedData.cardNumber
+        && draft.challenges == publishedData.challenges
+        && ((!draft.keys().hasAny(['challengeFontScale'])
+            && !publishedData.keys().hasAny(['challengeFontScale']))
+          || (draft.keys().hasAny(['challengeFontScale'])
+            && publishedData.keys().hasAny(['challengeFontScale'])
+            && draft.challengeFontScale == publishedData.challengeFontScale))
+        && draft.active == publishedData.active;
+    }
+
+    function validFeatureAt(features, index) {
+      return features.size() <= index
+        || (features[index] is string && features[index].size() <= 160);
+    }
+
+    function validFeatures(features) {
+      return features is list
+        && features.size() <= 8
+        && validFeatureAt(features, 0)
+        && validFeatureAt(features, 1)
+        && validFeatureAt(features, 2)
+        && validFeatureAt(features, 3)
+        && validFeatureAt(features, 4)
+        && validFeatureAt(features, 5)
+        && validFeatureAt(features, 6)
+        && validFeatureAt(features, 7);
+    }
+
+    function validPlanIdAt(planIds, index) {
+      return planIds.size() <= index
+        || (planIds[index] is string
+          && planIds[index].matches('^[A-Za-z0-9_-]{1,64}$'));
+    }
+
+    function validPlanIds(planIds) {
+      return planIds is list
+        && planIds.size() <= 12
+        && validPlanIdAt(planIds, 0)
+        && validPlanIdAt(planIds, 1)
+        && validPlanIdAt(planIds, 2)
+        && validPlanIdAt(planIds, 3)
+        && validPlanIdAt(planIds, 4)
+        && validPlanIdAt(planIds, 5)
+        && validPlanIdAt(planIds, 6)
+        && validPlanIdAt(planIds, 7)
+        && validPlanIdAt(planIds, 8)
+        && validPlanIdAt(planIds, 9)
+        && validPlanIdAt(planIds, 10)
+        && validPlanIdAt(planIds, 11);
+    }
+
+    function validPlanBase(data) {
+      return data.name is string
+        && data.name.size() > 0
+        && data.name.size() <= 80
+        && data.priceMinorUnits is int
+        && data.priceMinorUnits >= 0
+        && data.priceMinorUnits <= 100000000
+        && data.currency == 'INR'
+        && data.durationMonths is int
+        && data.durationMonths >= 1
+        && data.durationMonths <= 60
+        && data.description is string
+        && data.description.size() <= 800
+        && validFeatures(data.features)
+        && data.active is bool
+        && data.displayOrder is int
+        && data.displayOrder >= 0
+        && validOptionalText(data, 'badge', 48)
+        && validMetadata(data);
+    }
+
+    function matchesPlanDraft(planId, publishedData) {
+      let draftPath = /databases/$(database)/documents/planDrafts/$(planId);
+      let draft = getAfter(draftPath).data;
+      return matchesDraft(draftPath, publishedData)
+        && draft.name == publishedData.name
+        && draft.priceMinorUnits == publishedData.priceMinorUnits
+        && draft.currency == publishedData.currency
+        && draft.durationMonths == publishedData.durationMonths
+        && draft.description == publishedData.description
+        && draft.features == publishedData.features
+        && draft.active == publishedData.active
+        && draft.displayOrder == publishedData.displayOrder
+        && (('badge' in draft) == ('badge' in publishedData))
+        && (!('badge' in draft) || draft.badge == publishedData.badge);
+    }
+
+    function validPlanDraft(data) {
+      return data.keys().hasAll([
+          'name',
+          'priceMinorUnits',
+          'currency',
+          'durationMonths',
+          'description',
+          'features',
+          'active',
+          'displayOrder',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'priceMinorUnits',
+          'currency',
+          'durationMonths',
+          'description',
+          'features',
+          'active',
+          'displayOrder',
+          'badge',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && validPlanBase(data);
+    }
+
+    function validPublishedPlan(data) {
+      return data.keys().hasAll([
+          'name',
+          'priceMinorUnits',
+          'currency',
+          'durationMonths',
+          'description',
+          'features',
+          'active',
+          'displayOrder',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'priceMinorUnits',
+          'currency',
+          'durationMonths',
+          'description',
+          'features',
+          'active',
+          'displayOrder',
+          'badge',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.publishedAt is timestamp
+        && validPlanBase(data);
+    }
+
+    function validOfferBase(data) {
+      return data.label is string
+        && data.label.size() > 0
+        && data.label.size() <= 80
+        && data.description is string
+        && data.description.size() <= 500
+        && data.startsAt is timestamp
+        && (!('expiresAt' in data)
+          || (data.expiresAt is timestamp && data.expiresAt > data.startsAt))
+        && validPlanIds(data.eligiblePlanIds)
+        && data.enabled is bool
+        && data.displayOrder is int
+        && data.displayOrder >= 0
+        && (!('code' in data)
+          || (data.code is string
+            && data.code.matches('.*\\S.*')
+            && data.code.size() <= 50))
+        && (!('discountValue' in data)
+          || (data.discountValue is int
+            && data.discountValue >= 1
+            && data.discountValue <= 100))
+        && validMetadata(data);
+    }
+
+    function matchesOfferDraft(offerId, publishedData) {
+      let draftPath = /databases/$(database)/documents/offerDrafts/$(offerId);
+      let draft = getAfter(draftPath).data;
+      return matchesDraft(draftPath, publishedData)
+        && draft.label == publishedData.label
+        && draft.description == publishedData.description
+        && draft.startsAt == publishedData.startsAt
+        && (('expiresAt' in draft) == ('expiresAt' in publishedData))
+        && (!('expiresAt' in publishedData) || draft.expiresAt == publishedData.expiresAt)
+        && draft.eligiblePlanIds == publishedData.eligiblePlanIds
+        && draft.enabled == publishedData.enabled
+        && draft.displayOrder == publishedData.displayOrder
+        && (('code' in draft) == ('code' in publishedData))
+        && (!('code' in publishedData) || draft.code == publishedData.code)
+        && (('discountValue' in draft) == ('discountValue' in publishedData))
+        && (!('discountValue' in publishedData) || draft.discountValue == publishedData.discountValue);
+    }
+
+    function validOfferDraft(data) {
+      return data.keys().hasAll([
+          'label',
+          'description',
+          'startsAt',
+          'eligiblePlanIds',
+          'enabled',
+          'displayOrder',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'label',
+          'description',
+          'code',
+          'discountValue',
+          'startsAt',
+          'expiresAt',
+          'eligiblePlanIds',
+          'enabled',
+          'displayOrder',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && validOfferBase(data);
+    }
+
+    function validPublishedOffer(data) {
+      return data.keys().hasAll([
+          'label',
+          'description',
+          'startsAt',
+          'eligiblePlanIds',
+          'enabled',
+          'displayOrder',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'label',
+          'description',
+          'code',
+          'discountValue',
+          'startsAt',
+          'expiresAt',
+          'eligiblePlanIds',
+          'enabled',
+          'displayOrder',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.publishedAt is timestamp
+        && validOfferBase(data);
+    }
+
+    function validPolicyBase(data) {
+      return data.title is string
+        && data.title.size() > 0
+        && data.title.size() <= 160
+        && data.introduction is string
+        && data.introduction.size() <= 2000
+        && data.body is string
+        && data.body.size() > 0
+        && data.body.size() <= 60000
+        && validMetadata(data);
+    }
+
+    function validPolicyDraft(data) {
+      return data.keys().hasAll([
+          'title',
+          'introduction',
+          'body',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'introduction',
+          'body',
+          'version',
+          'updatedAt',
+          'updatedBy',
+          'changeSummary',
+          'changeReason'
+        ])
+        && validPolicyBase(data)
+        && validPolicyChangeNotes(data);
+    }
+
+    function validPolicyChangeNotes(data) {
+      return (!('changeSummary' in data)
+          || (data.changeSummary is string
+            && data.changeSummary.size() > 0
+            && data.changeSummary.size() <= 300))
+        && ('changeReason' in data
+          && data.changeReason is string
+          && data.changeReason.size() > 0
+          && data.changeReason.size() <= 1000);
+    }
+
+    function validPublishedPolicy(data) {
+      return data.keys().hasAll([
+          'title',
+          'introduction',
+          'body',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'introduction',
+          'body',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.publishedAt is timestamp
+        && validPolicyBase(data);
+    }
+
+    function validPolicyVersion(data) {
+      return data.keys().hasAll([
+          'title',
+          'introduction',
+          'body',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy',
+          'changeReason'
+        ])
+        && data.keys().hasOnly([
+          'title',
+          'introduction',
+          'body',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy',
+          'changeSummary',
+          'changeReason'
+        ])
+        && data.publishedAt is timestamp
+        && validPolicyBase(data)
+        && validPolicyChangeNotes(data);
+    }
+
+    function validQuestionSide(side) {
+      return side is map
+        && side.keys().hasAll(['text', 'category', 'active'])
+        && side.keys().hasOnly(['text', 'category', 'active'])
+        && side.text is string
+        && side.text.size() >= 1
+        && side.text.size() <= 280
+        && side.category is string
+        && side.category.size() <= 60
+        && side.active is bool;
+    }
+
+    function validQuestionBase(data) {
+      return data.setNumber is int
+        && data.setNumber >= 1
+        && data.setNumber <= 100000
+        && data.order is int
+        && data.order >= 0
+        && data.order <= 100000
+        && validQuestionSide(data.truth)
+        && validQuestionSide(data.dare)
+        && validMetadata(data);
+    }
+
+    function matchesQuestionDraft(questionId, publishedData) {
+      let draftPath = /databases/$(database)/documents/questionDrafts/$(questionId);
+      let draft = getAfter(draftPath).data;
+      return matchesDraft(draftPath, publishedData)
+        && draft.setNumber == publishedData.setNumber
+        && draft.order == publishedData.order
+        && draft.truth.text == publishedData.truth.text
+        && draft.truth.category == publishedData.truth.category
+        && draft.truth.active == publishedData.truth.active
+        && draft.dare.text == publishedData.dare.text
+        && draft.dare.category == publishedData.dare.category
+        && draft.dare.active == publishedData.dare.active;
+    }
+
+    function validQuestionDraft(data) {
+      return data.keys().hasAll([
+          'setNumber',
+          'truth',
+          'dare',
+          'order',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'setNumber',
+          'truth',
+          'dare',
+          'order',
+          'version',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && validQuestionBase(data);
+    }
+
+    function validPublishedQuestion(data) {
+      return data.keys().hasAll([
+          'setNumber',
+          'truth',
+          'dare',
+          'order',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'setNumber',
+          'truth',
+          'dare',
+          'order',
+          'version',
+          'publishedAt',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.publishedAt is timestamp
+        && validQuestionBase(data);
+    }
+
+    function validCoupon(data) {
+      return data.keys().hasAll([
+          'code',
+          'discountType',
+          'discountValue',
+          'startsAt',
+          'enabled',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'code',
+          'discountType',
+          'discountValue',
+          'startsAt',
+          'expiresAt',
+          'enabled',
+          'eligiblePlanIds',
+          'minimumPurchaseMinorUnits',
+          'maximumTotalUses',
+          'maximumUsesPerCustomer',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && (!('name' in data)
+          || (data.name is string
+            && data.name.size() > 0
+            && data.name.size() <= 80
+            && data.name.matches('.*\\S.*')))
+        && data.code is string
+        && data.code.matches('.*\\S.*')
+        && data.code.size() <= 50
+        && data.discountType in ['percentage', 'fixed']
+        && data.discountValue is int
+        && data.discountValue > 0
+        && ((data.discountType == 'percentage' && data.discountValue <= 100)
+          || (data.discountType == 'fixed' && data.discountValue <= 100000))
+        && data.startsAt is timestamp
+        && (!('expiresAt' in data)
+          || (data.expiresAt is timestamp && data.expiresAt > data.startsAt))
+        && data.enabled is bool
+        && (!('eligiblePlanIds' in data) || validPlanIds(data.eligiblePlanIds))
+        && (!('minimumPurchaseMinorUnits' in data)
+          || (data.minimumPurchaseMinorUnits is int
+            && data.minimumPurchaseMinorUnits >= 0
+            && data.minimumPurchaseMinorUnits <= 100000000))
+        && (!('maximumTotalUses' in data)
+          || (data.maximumTotalUses is int
+            && data.maximumTotalUses > 0
+            && data.maximumTotalUses <= 1000000))
+        && (!('maximumUsesPerCustomer' in data)
+          || (data.maximumUsesPerCustomer is int
+            && data.maximumUsesPerCustomer > 0
+            && data.maximumUsesPerCustomer <= 1000))
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function validReferralCodeId(code) {
+      return code is string
+        && code.size() > 0
+        && code.size() <= 1500
+        && !code.matches('(?s).*/.*')
+        && code != '.'
+        && code != '..'
+        && !code.matches('(?s)^__.*__$')
+        && !code.matches('(?s).*\\p{Ll}.*');
+    }
+
+    function validReferralCodeFields(data) {
+      return data.keys().hasAll([
+          'referrerName',
+          'code',
+          'validityType',
+          'enabled',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'referrerName',
+          'referrerType',
+          'code',
+          'validityType',
+          'expiresAt',
+          'enabled',
+          'archivedAt',
+          'archivedBy',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.referrerName is string
+        && data.referrerName.size() > 0
+        && data.referrerName.size() <= 120
+        && data.referrerName.matches('.*\\S.*')
+        && (!('referrerType' in data) || data.referrerType in ['cafe', 'sponsor', 'individual'])
+        && validReferralCodeId(data.code)
+        && data.validityType in ['lifetime', '2months', '3months', 'custom']
+        && ((data.validityType == 'lifetime' && !('expiresAt' in data))
+          || (data.validityType != 'lifetime'
+            && 'expiresAt' in data
+            && data.expiresAt is timestamp))
+        && data.enabled is bool
+        && data.createdAt is timestamp
+        && data.createdBy is string
+        && data.createdBy.size() > 0
+        && data.updatedAt is timestamp
+        && data.updatedBy is string
+        && data.updatedBy.size() > 0
+        && ((!('archivedAt' in data) && !('archivedBy' in data))
+          || ('archivedAt' in data
+            && 'archivedBy' in data
+            && data.archivedAt is timestamp
+            && data.archivedBy is string
+            && data.archivedBy.size() > 0));
+    }
+
+    function matchesReferralCodeReservation(referralId, data) {
+      let reservationPath = /databases/$(database)/documents/referralCodeReservations/$(data.code);
+      return existsAfter(reservationPath)
+        && getAfter(reservationPath).data.referralId == referralId
+        && getAfter(reservationPath).data.code == data.code;
+    }
+
+    function validReferralReservation(reservationId, data) {
+      let referralPath = /databases/$(database)/documents/referralCodes/$(data.referralId);
+      return validReferralCodeId(reservationId)
+        && data.keys().hasAll(['referralId', 'code', 'createdAt', 'createdBy'])
+        && data.keys().hasOnly(['referralId', 'code', 'createdAt', 'createdBy'])
+        && data.referralId is string
+        && data.referralId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && data.code == reservationId
+        && data.createdAt == request.time
+        && data.createdBy == request.auth.uid
+        && existsAfter(referralPath)
+        && getAfter(referralPath).data.code == reservationId
+        && getAfter(referralPath).data.updatedAt == request.time
+        && getAfter(referralPath).data.updatedBy == request.auth.uid;
+    }
+
+    function validReferralArchiveTransition() {
+      return request.resource.data.archivedAt == request.time
+        && request.resource.data.archivedBy == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasAll([
+          'archivedAt',
+          'archivedBy'
+        ])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'archivedAt',
+          'archivedBy',
+          'updatedAt',
+          'updatedBy'
+        ]);
+    }
+
+    function validPublicSettings(data) {
+      return data.keys().hasOnly([
+          'bannerText',
+          'contactEmail',
+          'instagramUrl',
+          'tickerAnimationEnabled',
+          'tickerText',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasAll(['updatedAt', 'updatedBy'])
+        && validOptionalText(data, 'bannerText', 500)
+        && validOptionalText(data, 'contactEmail', 254)
+        && (!('instagramUrl' in data)
+          || (data.instagramUrl is string
+            && data.instagramUrl.matches('^https://(www\\.)?instagram\\.com/[^\\s]*$')))
+        && (!('tickerAnimationEnabled' in data)
+          || data.tickerAnimationEnabled is bool)
+        && validOptionalText(data, 'tickerText', 80)
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function validMarketingCampaignDraft(data) {
+      return data.keys().hasAll([
+          'name',
+          'description',
+          'campaignType',
+          'notificationTitle',
+          'notificationMessage',
+          'imageUrl',
+          'actionUrl',
+          'audience',
+          'selectedPlanId',
+          'startDate',
+          'startTime',
+          'timeZone',
+          'status',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'description',
+          'campaignType',
+          'notificationTitle',
+          'notificationMessage',
+          'imageUrl',
+          'actionUrl',
+          'audience',
+          'selectedPlanId',
+          'startDate',
+          'startTime',
+          'timeZone',
+          'status',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.description is string
+        && data.description.size() <= 500
+        && data.campaignType in [
+          'promotional',
+          'product-announcement',
+          'subscription-promotion',
+          'discount-announcement',
+          'general-announcement',
+          'custom'
+        ]
+        && data.notificationTitle is string
+        && data.notificationTitle.size() >= 1
+        && data.notificationTitle.size() <= 120
+        && data.notificationMessage is string
+        && data.notificationMessage.size() >= 1
+        && data.notificationMessage.size() <= 2000
+        && data.imageUrl is string
+        && data.imageUrl.size() <= 2048
+        && (data.imageUrl == '' || data.imageUrl.matches('^https://[^\\s]+$'))
+        && data.actionUrl is string
+        && data.actionUrl.size() <= 2048
+        && (data.actionUrl == '' || data.actionUrl.matches('^https://[^\\s]+$'))
+        && data.audience in [
+          'all-customers',
+          'new-customers',
+          'active-customers',
+          'inactive-customers',
+          'trial-users',
+          'active-subscribers',
+          'expired-subscribers',
+          'selected-plan'
+        ]
+        && data.selectedPlanId is string
+        && data.selectedPlanId.size() <= 64
+        && (
+          (data.audience == 'selected-plan'
+            && data.selectedPlanId.matches('^[A-Za-z0-9_-]{1,64}$'))
+          || (data.audience != 'selected-plan' && data.selectedPlanId == '')
+        )
+        && data.startDate is string
+        && data.startTime is string
+        && (
+          (data.startDate == '' && data.startTime == '')
+          || (
+            data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.startTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+          )
+        )
+        && data.timeZone is string
+        && data.timeZone.size() >= 1
+        && data.timeZone.size() <= 64
+        && data.status == 'draft'
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function validMarketingEmailTemplate(data) {
+      return data.keys().hasAll([
+          'name',
+          'templateType',
+          'subject',
+          'body',
+          'senderName',
+          'senderEmail',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'templateType',
+          'subject',
+          'body',
+          'senderName',
+          'senderEmail',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.templateType in ['promotional', 'custom']
+        && data.subject is string
+        && data.subject.size() >= 1
+        && data.subject.size() <= 180
+        && data.body is string
+        && data.body.size() >= 1
+        && data.body.size() <= 10000
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 100
+        && data.senderEmail is string
+        && data.senderEmail.size() <= 254
+        && data.senderEmail.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function validMarketingEmailCampaignDraft(data) {
+      return data.keys().hasAll([
+          'name',
+          'templateId',
+          'audience',
+          'selectedPlanId',
+          'startDate',
+          'startTime',
+          'timeZone',
+          'status',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'templateId',
+          'audience',
+          'selectedPlanId',
+          'startDate',
+          'startTime',
+          'timeZone',
+          'status',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.templateId is string
+        && data.templateId.size() >= 1
+        && data.templateId.size() <= 128
+        && data.audience in [
+          'all-customers',
+          'new-customers',
+          'active-customers',
+          'inactive-customers',
+          'trial-users',
+          'active-subscribers',
+          'expired-subscribers',
+          'selected-plan'
+        ]
+        && data.selectedPlanId is string
+        && data.selectedPlanId.size() <= 64
+        && (
+          (data.audience == 'selected-plan'
+            && data.selectedPlanId.matches('^[A-Za-z0-9_-]{1,64}$'))
+          || (data.audience != 'selected-plan' && data.selectedPlanId == '')
+        )
+        && data.startDate is string
+        && data.startTime is string
+        && (
+          (data.startDate == '' && data.startTime == '')
+          || (
+            data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+            && data.startTime.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+          )
+        )
+        && data.timeZone is string
+        && data.timeZone.size() >= 1
+        && data.timeZone.size() <= 64
+        && data.status == 'draft'
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function validMarketingSocialPost(data) {
+      return data.keys().hasAll([
+          'name',
+          'platform',
+          'otherPlatform',
+          'caption',
+          'hashtags',
+          'assetUrl',
+          'campaignName',
+          'publishDate',
+          'timeZone',
+          'status',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'platform',
+          'otherPlatform',
+          'caption',
+          'hashtags',
+          'assetUrl',
+          'campaignName',
+          'publishDate',
+          'timeZone',
+          'status',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.platform in ['instagram', 'facebook', 'youtube', 'other']
+        && data.otherPlatform is string
+        && data.otherPlatform.size() <= 80
+        && (
+          (data.platform == 'other' && data.otherPlatform.size() >= 1)
+          || (data.platform != 'other' && data.otherPlatform == '')
+        )
+        && data.caption is string
+        && data.caption.size() <= 2200
+        && data.hashtags is string
+        && data.hashtags.size() <= 1000
+        && data.assetUrl is string
+        && data.assetUrl.size() <= 2048
+        && (data.assetUrl == '' || data.assetUrl.matches('^https://[^\\s]+$'))
+        && data.campaignName is string
+        && data.campaignName.size() <= 120
+        && data.publishDate is string
+        && (data.publishDate == '' || data.publishDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'))
+        && data.timeZone is string
+        && data.timeZone.size() >= 1
+        && data.timeZone.size() <= 64
+        && data.status in ['idea', 'draft', 'ready', 'published']
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function validMarketingSocialCampaign(data) {
+      return data.keys().hasAll([
+          'name',
+          'platform',
+          'campaignUrl',
+          'startDate',
+          'endDate',
+          'notes',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'platform',
+          'campaignUrl',
+          'startDate',
+          'endDate',
+          'notes',
+          'createdAt',
+          'createdBy',
+          'updatedAt',
+          'updatedBy'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 120
+        && data.platform in ['instagram', 'facebook', 'youtube', 'other']
+        && data.campaignUrl is string
+        && data.campaignUrl.size() <= 2048
+        && (data.campaignUrl == '' || data.campaignUrl.matches('^https://[^\\s]+$'))
+        && data.startDate is string
+        && data.startDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.endDate is string
+        && (data.endDate == '' || (
+          data.endDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && data.endDate >= data.startDate
+        ))
+        && data.notes is string
+        && data.notes.size() <= 1000
+        && data.createdAt is timestamp
+        && data.updatedAt == request.time
+        && data.updatedBy == request.auth.uid;
+    }
+
+    function matchesPublicSettingsDraft(settingsId, publishedData) {
+      let draftPath = /databases/$(database)/documents/publicSettingsDrafts/$(settingsId);
+      let draft = getAfter(draftPath).data;
+      return existsAfter(draftPath)
+        && draft.updatedAt == request.time
+        && draft.updatedBy == request.auth.uid
+        && publishedData.updatedAt == request.time
+        && publishedData.updatedBy == request.auth.uid
+        && (('bannerText' in draft) == ('bannerText' in publishedData))
+        && (!('bannerText' in draft) || draft.bannerText == publishedData.bannerText)
+        && (('contactEmail' in draft) == ('contactEmail' in publishedData))
+        && (!('contactEmail' in draft) || draft.contactEmail == publishedData.contactEmail)
+        && (('instagramUrl' in draft) == ('instagramUrl' in publishedData))
+        && (!('instagramUrl' in draft) || draft.instagramUrl == publishedData.instagramUrl)
+        && (('tickerAnimationEnabled' in draft) == ('tickerAnimationEnabled' in publishedData))
+        && (!('tickerAnimationEnabled' in draft)
+          || draft.tickerAnimationEnabled == publishedData.tickerAnimationEnabled)
+        && (('tickerText' in draft) == ('tickerText' in publishedData))
+        && (!('tickerText' in draft) || draft.tickerText == publishedData.tickerText);
+    }
+
+    function validAdjustmentTarget(data) {
+      let targetPath = /databases/$(database)/documents/financeEntries/$(data.adjustsEntryId);
+      return data.adjustsEntryId is string
+        && data.adjustsEntryId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && exists(targetPath)
+        && get(targetPath).data.entryType in ['expense', 'investment']
+        && get(targetPath).data.currency == data.currency
+        && get(targetPath).data.createdBy == request.auth.uid;
+    }
+
+    function validFinanceEntry(data) {
+      return data.keys().hasAll([
+          'entryType',
+          'amountMinorUnits',
+          'currency',
+          'category',
+          'occurredAt',
+          'memo',
+          'createdAt',
+          'createdBy'
+        ])
+        && data.keys().hasOnly([
+          'entryType',
+          'amountMinorUnits',
+          'currency',
+          'category',
+          'occurredAt',
+          'memo',
+          'createdAt',
+          'createdBy',
+          'adjustsEntryId'
+        ])
+        && data.entryType in ['expense', 'investment', 'adjustment']
+        && data.amountMinorUnits is int
+        && data.amountMinorUnits > -1000000000
+        && data.amountMinorUnits < 1000000000
+        && data.currency == 'INR'
+        && data.category is string
+        && data.category.size() > 0
+        && data.category.size() <= 80
+        && data.occurredAt is timestamp
+        && data.memo is string
+        && data.memo.size() <= 2000
+        && data.createdAt == request.time
+        && data.createdBy == request.auth.uid
+        && (
+          (data.entryType in ['expense', 'investment']
+            && data.amountMinorUnits > 0
+            && !('adjustsEntryId' in data))
+          || (data.entryType == 'adjustment'
+            && data.amountMinorUnits != 0
+            && 'adjustsEntryId' in data
+            && validAdjustmentTarget(data))
+        );
+    }
+
+    match /publishedSiteContent/{contentId} {
+      allow read: if true;
+      allow create, update: if isContentManager()
+        && validPublishedSiteContent(contentId, request.resource.data)
+        && matchesSiteDraft(contentId, request.resource.data);
+      allow delete: if false;
+    }
+
+    match /siteContentDrafts/{contentId} {
+      allow read: if isContentManager();
+      allow create, update: if isContentManager()
+        && validSiteDraft(contentId, request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /marketingCampaignDrafts/{campaignId} {
+      allow read, delete: if isContentManager();
+      allow create: if isContentManager()
+        && validMarketingCampaignDraft(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isContentManager()
+        && validMarketingCampaignDraft(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy;
+    }
+
+    match /marketingEmailTemplates/{templateId} {
+      allow read, delete: if isContentManager();
+      allow create: if isContentManager()
+        && validMarketingEmailTemplate(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isContentManager()
+        && validMarketingEmailTemplate(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy;
+    }
+
+    match /marketingEmailCampaignDrafts/{campaignId} {
+      allow read, delete: if isContentManager();
+      allow create: if isContentManager()
+        && validMarketingEmailCampaignDraft(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isContentManager()
+        && validMarketingEmailCampaignDraft(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy;
+    }
+
+    match /marketingSocialPosts/{postId} {
+      allow read, delete: if isContentManager();
+      allow create: if isContentManager()
+        && validMarketingSocialPost(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isContentManager()
+        && validMarketingSocialPost(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy;
+    }
+
+    match /marketingSocialCampaigns/{campaignId} {
+      allow read, delete: if isContentManager();
+      allow create: if isContentManager()
+        && validMarketingSocialCampaign(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isContentManager()
+        && validMarketingSocialCampaign(request.resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy;
+    }
+
+    match /publishedPenaltyCards/{cardId} {
+      allow read: if true;
+      allow create, update: if isContentManager()
+        && cardId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && validPenaltyCardContent(request.resource.data, true)
+        && matchesPenaltyCardDraft(cardId, request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /penaltyCardDrafts/{cardId} {
+      allow read: if isContentManager();
+      allow create, update: if isContentManager()
+        && cardId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && validPenaltyCardContent(request.resource.data, false);
+      allow delete: if isContentManager();
+    }
+
+    match /publishedPlans/{planId} {
+      allow read: if true;
+      allow create, update: if isContentManager()
+        && validPublishedPlan(request.resource.data)
+        && matchesPlanDraft(planId, request.resource.data);
+      allow delete: if false;
+    }
+
+    match /planDrafts/{planId} {
+      allow read: if isContentManager();
+      allow create, update: if isContentManager()
+        && validPlanDraft(request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /publishedOffers/{offerId} {
+      allow read: if true;
+      allow create, update: if isContentManager()
+        && validPublishedOffer(request.resource.data)
+        && matchesOfferDraft(offerId, request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /offerDrafts/{offerId} {
+      allow read: if isContentManager();
+      allow create, update: if isContentManager()
+        && validOfferDraft(request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /publishedPolicies/{policyId} {
+      allow read: if true;
+      allow create, update: if isContentManager()
+        && validPublishedPolicy(request.resource.data)
+        && matchesPolicyDraft(policyId, request.resource.data);
+      allow delete: if false;
+    }
+
+    match /policyDrafts/{policyId} {
+      allow read: if isContentManager();
+      allow create, update: if isContentManager()
+        && validPolicyDraft(request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /policyVersions/{policyId}/versions/{versionId} {
+      allow read: if canReadDashboardData();
+      allow create: if isContentManager()
+        && validPolicyVersion(request.resource.data);
+      allow update: if false;
+      allow delete: if isContentManager()
+        && exists(/databases/$(database)/documents/publishedPolicies/$(policyId))
+        && resource.data.version
+          < get(/databases/$(database)/documents/publishedPolicies/$(policyId)).data.version;
+    }
+
+    match /cardReports/{reportId} {
+      allow create: if validCardReport(reportId, request.resource.data);
+      allow read: if isKnownAdmin();
+      allow update: if validCardReportStatusUpdate(reportId);
+      allow delete: if isContentManager();
+
+      match /statusHistory/{eventId} {
+        allow read: if isKnownAdmin();
+        allow create: if validCardReportStatusEvent(reportId, eventId);
+        allow update: if false;
+        allow delete: if isContentManager();
+      }
+    }
+
+    match /publishedQuestions/{questionId} {
+      allow read: if canReadDashboardData();
+      allow create, update: if isContentManager()
+        && validPublishedQuestion(request.resource.data)
+        && matchesQuestionDraft(questionId, request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /questionDrafts/{questionId} {
+      allow read: if isContentManager();
+      allow create, update: if isContentManager()
+        && validQuestionDraft(request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /publishedSocialLinks/{linkId} {
+      allow read: if true;
+      allow create, update: if isContentManager()
+        && validPublishedSocialLink(request.resource.data)
+        && validSocialLinkIdentity(linkId, request.resource.data)
+        && matchesSocialLinkDraft(linkId, request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /socialLinkDrafts/{linkId} {
+      allow read: if isContentManager();
+      allow create, update: if isContentManager()
+        && validSocialLinkDraft(request.resource.data)
+        && validSocialLinkIdentity(linkId, request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /publicSettings/{settingsId} {
+      allow read: if true;
+      allow create, update: if isContentManager()
+        && validPublicSettings(request.resource.data)
+        && matchesPublicSettingsDraft(settingsId, request.resource.data);
+      allow delete: if false;
+    }
+
+    match /publicSettingsDrafts/{settingsId} {
+      allow read: if isContentManager();
+      allow create, update: if isContentManager()
+        && validPublicSettings(request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /privateSettings/{settingsId} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if canReadDashboardData() || ownsCustomerProfile(userId);
+      allow create: if validCustomerProfile(userId, request.resource.data);
+      allow update: if validCustomerProfileNameUpdate(userId);
+      allow delete: if ownsCustomerProfile(userId);
+    }
+
+    match /orders/{orderId} {
+      allow read: if canReadDashboardData();
+      allow write: if false;
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow read: if canReadDashboardData();
+      allow write: if false;
+    }
+
+    match /coupons/{couponId} {
+      allow read: if canReadDashboardData();
+      allow create, update: if isContentManager()
+        && validCoupon(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /couponDefinitions/{couponId} {
+      allow read: if isContentManager();
+      allow create, update: if isContentManager()
+        && validCoupon(request.resource.data);
+      allow delete: if isContentManager();
+    }
+
+    match /referralCodes/{referralId} {
+      allow read: if isContentManager();
+      allow create: if isContentManager()
+        && referralId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && validReferralCodeFields(request.resource.data)
+        && !('archivedAt' in request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && matchesReferralCodeReservation(referralId, request.resource.data);
+      allow update: if isContentManager()
+        && referralId.matches('^[A-Za-z0-9_-]{1,128}$')
+        && validReferralCodeFields(request.resource.data)
+        && !('archivedAt' in resource.data)
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.updatedBy == request.auth.uid
+        && (
+          (!('archivedAt' in request.resource.data)
+            && !('archivedBy' in request.resource.data))
+          || validReferralArchiveTransition()
+        )
+        && matchesReferralCodeReservation(referralId, request.resource.data);
+      allow delete: if false;
+    }
+
+    match /referralCodeReservations/{reservationId} {
+      allow read: if isContentManager();
+      allow create: if isContentManager()
+        && validReferralReservation(reservationId, request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /couponRedemptions/{redemptionId} {
+      allow read: if isContentManager();
+      allow write: if false;
+    }
+
+    match /verifiedPayments/{paymentId} {
+      allow read: if isContentManager();
+      allow write: if false;
+    }
+
+    match /financeEntries/{entryId} {
+      allow read: if isOwner();
+      allow create: if isOwner() && validFinanceEntry(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    match /adminProfiles/{adminId} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
+
+    match /adminAuditLogs/{eventId} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
+
+    match /adminLoginEvents/{eventId} {
+      allow read: if isOwner();
+      allow write: if false;
+    }
+
+    match /systemHealthErrors/{errorId} {
+      allow read: if isContentManager();
+      allow create: if isContentManager()
+        && request.resource.data.keys().hasOnly([
+          'checkId',
+          'service',
+          'severity',
+          'title',
+          'description',
+          'errorCode',
+          'status',
+          'read',
+          'createdBy',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasAll([
+          'checkId',
+          'service',
+          'severity',
+          'title',
+          'description',
+          'errorCode',
+          'status',
+          'read',
+          'createdBy',
+          'createdAt'
+        ])
+        && request.resource.data.checkId is string
+        && request.resource.data.checkId.size() <= 100
+        && (request.resource.data['service'] == 'firebase'
+          || request.resource.data['service'] == 'firebase-auth'
+          || request.resource.data['service'] == 'firestore'
+          || request.resource.data['service'] == 'storage'
+          || request.resource.data['service'] == 'website'
+          || request.resource.data['service'] == 'payments'
+          || request.resource.data['service'] == 'email'
+          || request.resource.data['service'] == 'admin-worker')
+        && (request.resource.data.severity == 'critical'
+          || request.resource.data.severity == 'warning')
+        && request.resource.data.title is string
+        && request.resource.data.title.size() <= 160
+        && request.resource.data.description is string
+        && request.resource.data.description.size() <= 500
+        && (request.resource.data.errorCode == null
+          || request.resource.data.errorCode is string
+          && request.resource.data.errorCode.size() <= 100)
+        && request.resource.data.status == 'open'
+        && request.resource.data.read == false
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isContentManager()
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['read', 'status', 'updatedAt'])
+        && request.resource.data.read is bool
+        && (request.resource.data.status == 'open'
+          || request.resource.data.status == 'resolved')
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isContentManager()
+        && resource.data.status == 'resolved';
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

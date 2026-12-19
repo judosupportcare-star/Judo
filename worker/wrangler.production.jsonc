@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "damp-morning-0d91judo-payment-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "judopaymentsdb",
+      "database_id": "33fe6fb7-5614-4450-b1af-9db2750f967f",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

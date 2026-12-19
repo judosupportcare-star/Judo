@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+firestore-debug.log
+.DS_Store
+.trae/
+.screenshots/
+.trae-html-share-packages/
+.env
+.env.*
+!.env.example
+functions/.env*
+!functions/.env.example
+functions/.secret.local
+worker/wrangler.production.jsonc

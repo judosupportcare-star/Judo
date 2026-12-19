@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="JUDO is the truth-or-dare card game for stories worth telling. Pick your people, pick a card, and just do it."
+    />
+    <meta name="theme-color" content="#FFF4E8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="JUDO" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/judo-192.png" />
+    <link rel="apple-touch-icon" href="/icons/judo-180.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+    />
+    <link rel="stylesheet" href="/src/styles.css" />
+    <link rel="stylesheet" href="/src/intro.css" />
+    <link rel="stylesheet" href="/src/loading-animation.css" />
+    <title>JUDO — Just Do It</title>
+  </head>
+  <body>
+    <div class="judo-page-loader" data-judo-page-loader aria-hidden="true">
+      <div class="judo-page-loader__stage">
+        <div class="judo-page-loader__card is-flipping">
+          <div class="judo-page-loader__face">
+            <img class="judo-page-loader__front" src="/500ppi/landing%20page/700ppi/f2.png" alt="" width="768" height="1060" fetchpriority="high" />
+          </div>
+          <div class="judo-page-loader__face judo-page-loader__back">
+            <img src="/images/judo-final-card-back.png" alt="" width="768" height="1060" fetchpriority="high" />
+          </div>
+        </div>
+      </div>
+    </div>
+    <section class="judo-intro" data-judo-intro role="dialog" aria-modal="true" aria-labelledby="judo-intro-title">
+      <div class="judo-intro__light" aria-hidden="true"></div>
+      <div class="judo-intro__grain" aria-hidden="true"></div>
+      <div class="judo-intro__universe" data-card-universe aria-hidden="true"></div>
+      <div class="judo-intro__glass" aria-hidden="true">
+        <span class="judo-intro__glass-orbit"></span>
+        <span class="judo-intro__glass-glint"></span>
+      </div>
+      <header class="judo-intro__header">
+        <div class="judo-intro__brand">
+          <img
+            class="judo-intro__logo"
+            src="/500ppi/logo/700ppi/judo-wordmark.png"
+            alt="JUDO"
+            width="2725"
+            height="948"
+          />
+          <span>JUST DO IT.</span>
+        </div>
+      </header>
+      <div class="judo-intro__copy">
+        <p class="judo-intro__eyebrow">TRUTH. DARE. EVERYTHING IN BETWEEN.</p>
+        <h1 id="judo-intro-title" class="judo-intro__headline" data-kinetic-copy>
+          <span data-copy-line>NOT EVERY GAME</span>
+          <span data-copy-line>IS PLAYED THE SAME.</span>
+        </h1>
+      </div>
+      <div class="judo-intro__swipe-dock">
+        <button
+          class="judo-intro__swipe"
+          type="button"
+          data-swipe-control
+          aria-label="Enter the world of JUDO. Drag upward or click."
+        >
+          <span class="judo-intro__swipe-ring" aria-hidden="true"></span>
+          <span class="judo-intro__swipe-text">ENTER JUDO</span>
+          <span class="judo-intro__chevrons" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M8 12.5V3.5M4 7.5L8 3.5L12 7.5" />
+            </svg>
+          </span>
+        </button>
+        <p class="judo-intro__swipe-label">SWIPE UP <span>OR CLICK TO ENTER</span></p>
+        <p class="judo-intro__enter-caption">ENTER THE WORLD OF JUDO</p>
+      </div>
+      <div class="judo-intro__transition" aria-hidden="true"></div>
+    </section>
+    <div id="app"></div>
+    <script type="module" src="/src/loading-animation.js"></script>
+    <script type="module" src="/src/intro.js"></script>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

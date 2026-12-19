@@ -1,0 +1,27 @@
+{
+  "name": "judo-homepage",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:vite": "vite",
+    "dev:worker": "npm --prefix worker run dev",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:apps-script": "node --test apps-script/tests/*.test.js",
+    "test:rules": "npx --yes firebase-tools@15.37.0 emulators:exec --only firestore \"node --test tests/firestore.rules.test.js\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "vite": "^6.0.0"
+  },
+  "dependencies": {
+    "firebase": "^13.4.0"
+  },
+  "allowScripts": {
+    "esbuild@0.25.12": true,
+    "@firebase/util@1.15.3": true,
+    "protobufjs@7.6.6": true
+  }
+}
