@@ -6,7 +6,7 @@ if (!loader || !card) {
 }
 
 const flipCycleMs = 1400;
-const minimumVisibleMs = flipCycleMs * 2 + 120;
+const minimumVisibleMs = flipCycleMs + 120;
 let hideTimer = 0;
 let hideAt = 0;
 let flipStartedAt = 0;

@@ -882,6 +882,7 @@ let activeRazorpayCheckout = null;
 let pendingPolicyCheckout = null;
 let planCardSyncToken = 0;
 let lastConfirmedActivePlanUid = null;
+let hasObservedInitialAuthState = false;
 let lastEntitlementMonitorHadError = false;
 let navigateToOnlineRoom = () => {
   window.location.hash = "#online-room";
@@ -890,6 +891,9 @@ let navigateToOnlineRoom = () => {
 async function syncActivePlanCards(auth = getCustomerAuth()) {
   const syncToken = ++planCardSyncToken;
   const user = auth.currentUser;
+  if (!hasObservedInitialAuthState) {
+    return;
+  }
   if (!user || !isCustomerSessionVerified(user)) {
     lastConfirmedActivePlanUid = null;
     writeCachedActivePlanIds(null);
@@ -3366,7 +3370,6 @@ function initOnlineAccess() {
 
   let observedCustomerUid = null;
   let observedCustomerVerified = false;
-  let hasObservedInitialAuthState = false;
   const customerAuth = getCustomerAuth();
   initializeCustomerAccountMenu(customerAuth, pwaInstallExperience);
   function updateNavAccountButton(user) {
@@ -3497,6 +3500,7 @@ function initOnlineAccess() {
     }
   }, (error) => {
     console.warn("Could not observe customer sign-in changes.", error);
+    hasObservedInitialAuthState = true;
     updateNavAccountButton(null);
     document.querySelectorAll("[data-customer-account-plan-cta]").forEach((button) => {
       button.hidden = false;

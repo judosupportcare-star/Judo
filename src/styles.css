@@ -237,7 +237,7 @@ h2 em { color: var(--red); font-weight: 500; }
 .nav-cta.is-active-plan:hover,
 .site-header.is-room-theme .nav-cta.is-active-plan:hover,
 :root[data-site-theme="dark"] .nav-cta.is-active-plan:hover,
-[data-public-final-cta].is-active-plan:hover { background: linear-gradient(135deg, #9a6f06, #b8860b 50%, #e5be48); color: #181817; border-color: transparent; box-shadow: 0 0 24px rgba(212, 175, 55, 0.78); }
+[data-public-final-cta].is-active-plan:hover { background: linear-gradient(135deg, #b8860b, #d4af37 50%, #f5d061); color: #181817; border-color: transparent; box-shadow: 0 0 24px rgba(212, 175, 55, 0.78); }
 @keyframes subscription-shine { 0% { left: -75%; } 60%, 100% { left: 130%; } }
 .subscription-terms { margin: 25px 0 0; color: #aaa69d; font-size: 10px; text-align: center; }
 .subscription-existing-access { margin: 23px 0 0; color: #b7b4ad; font-size: 11px; text-align: center; }
