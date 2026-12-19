@@ -281,11 +281,16 @@ export async function fetchCustomerFreeTrialAccess({
 }
 
 export async function fetchCustomerGameCards({
+  accessType,
   auth = getCustomerAuth(),
   getToken = getIdToken,
   fetchImpl = fetch,
   resolveIdentityEndpoint = getCustomerIdentityEndpoint,
 } = {}) {
+  if (accessType !== undefined && accessType !== "trial") {
+    throw new TypeError("JUDO game-card access type is invalid.");
+  }
+
   const user = auth.currentUser;
   if (!user || !isCustomerSessionVerified(user)) {
     throw new CustomerEntitlementsError(
@@ -311,7 +316,10 @@ export async function fetchCustomerGameCards({
     );
   }
 
-  const { body, status } = await fetchJson(customerGameCardsPath, {
+  const gameCardsPath = accessType === "trial"
+    ? `${customerGameCardsPath}?accessType=trial`
+    : customerGameCardsPath;
+  const { body, status } = await fetchJson(gameCardsPath, {
     fetchImpl: (url, options) => fetchImpl(url, {
       ...options,
       headers: { authorization: `Bearer ${token}` },

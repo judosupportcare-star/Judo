@@ -263,6 +263,31 @@ test("loads customer game cards only with the verified Firebase token", async ()
   assert.deepEqual(result, { cards, isFreeTrial: true, planId: "free-trial", cardLimit: 1, maxPlayers: 8 });
 });
 
+test("requests the selected free-trial deck explicitly when requested", async () => {
+  const cards = [{ id: "card-1", setNumber: 1, truth: "Truth question", dare: "Dare prompt" }];
+  let requestUrl = "";
+  const result = await fetchCustomerGameCards({
+    accessType: "trial",
+    auth: { currentUser: { uid: "customer-uid", emailVerified: true } },
+    getToken: async () => "customer-token",
+    resolveIdentityEndpoint: () => localIdentityEndpoint,
+    fetchImpl: async (url) => {
+      requestUrl = url;
+      return Response.json({
+        cards,
+        accessType: "trial",
+        planId: "free-trial",
+        cardLimit: 1,
+        maxPlayers: 8,
+      });
+    },
+  });
+
+  assert.equal(requestUrl, "/__local-payment-api/v1/customer/game-cards?accessType=trial");
+  assert.equal(result.isFreeTrial, true);
+  assert.equal(result.cardLimit, 1);
+});
+
 test("preserves safe HTTP status for game-card request failures", async () => {
   const errorResponse = Response.json({ error: "Game cards are temporarily unavailable." }, {
     status: 503,

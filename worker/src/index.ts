@@ -5918,6 +5918,12 @@ export function createWorker(
         if (request.method !== "GET") {
           return jsonResponse({ error: "Method not allowed." }, 405);
         }
+        const requestedAccessTypes = new URL(request.url).searchParams.getAll("accessType");
+        if (requestedAccessTypes.length > 1
+          || requestedAccessTypes.some((accessType) => accessType !== "trial")) {
+          return jsonResponse({ error: "Requested game access type is invalid." }, 400);
+        }
+        const requestsTrial = requestedAccessTypes.length === 1;
 
         let customer: FirebaseCustomerIdentity;
         try {
@@ -5972,7 +5978,7 @@ export function createWorker(
           if (state.cards.length === 0) {
             return jsonResponse({ error: "No active game cards are published." }, 503);
           }
-          if (hasPaidEntitlement) {
+          if (hasPaidEntitlement && !requestsTrial) {
             const planId = paidEntitlement?.plan_id;
             if (!planId) {
               return jsonResponse({ error: "Subscription player settings are temporarily unavailable." }, 503);

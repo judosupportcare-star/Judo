@@ -880,6 +880,7 @@ globalThis[paidCheckoutHandoffKey] = paidCheckoutHandoffController;
 let paidCheckoutHandoffInProgress = false;
 let activeRazorpayCheckout = null;
 let pendingPolicyCheckout = null;
+let requestedGameAccessType = null;
 let planCardSyncToken = 0;
 let lastConfirmedActivePlanUid = null;
 let hasObservedInitialAuthState = false;
@@ -972,6 +973,7 @@ function startFreeTrial() {
         return;
       }
       setFreeTrialStatus("");
+      requestedGameAccessType = "trial";
       navigateToOnlineRoom();
     })
     .catch((error) => {
@@ -2050,7 +2052,7 @@ function initOnlineAccess() {
   });
 
   async function getAccessStatus() {
-    if (await entitlementMonitor.refresh()) {
+    if (requestedGameAccessType !== "trial" && await entitlementMonitor.refresh()) {
       return { unlocked: true, isFreeTrial: false, cardLimit: null, message: "" };
     }
 
@@ -2358,7 +2360,9 @@ function initOnlineAccess() {
 
       let customerGameCards;
       try {
-        customerGameCards = await fetchCustomerGameCards();
+        customerGameCards = await fetchCustomerGameCards({
+          accessType: accessStatus.isFreeTrial ? "trial" : undefined,
+        });
       } catch (error) {
         const code = error instanceof CustomerEntitlementsError
           ? error.code
@@ -2732,6 +2736,7 @@ function initOnlineAccess() {
     }
 
     if (!isRoomRoute) {
+      requestedGameAccessType = null;
       entitlementMonitor.stop();
       siteHeader.classList.remove("is-room-theme");
       clearRoomSession();
@@ -2766,7 +2771,9 @@ function initOnlineAccess() {
     let playerLimitError = null;
     if (!Number.isSafeInteger(maxPlayers)) {
       try {
-        maxPlayers = (await fetchCustomerGameCards()).maxPlayers;
+        maxPlayers = (await fetchCustomerGameCards({
+          accessType: accessStatus.isFreeTrial ? "trial" : undefined,
+        })).maxPlayers;
       } catch (error) {
         playerLimitError = error;
       }
@@ -2927,7 +2934,9 @@ function initOnlineAccess() {
     roomMessage.textContent = "Verifying the player limit for your plan...";
     let customerGameCards;
     try {
-      customerGameCards = await fetchCustomerGameCards();
+      customerGameCards = await fetchCustomerGameCards({
+        accessType: requestedGameAccessType === "trial" ? "trial" : undefined,
+      });
     } catch (error) {
       roomMessage.textContent = error instanceof Error && error.message
         ? error.message

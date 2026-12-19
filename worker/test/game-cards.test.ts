@@ -497,6 +497,27 @@ test("customers receive only the published trial deck, while entitled users rece
     assert.equal(paid.maxPlayers, 3);
     assert.deepEqual(paid.cards.map((card) => card.id), cards.map((card) => card.id));
 
+    const paidCustomerTrialResponse = await worker.fetch(
+      request("/v1/customer/game-cards?accessType=trial", "GET", "customer-token"),
+      { DB: db },
+    );
+    assert.equal(paidCustomerTrialResponse.status, 200);
+    const paidCustomerTrial = await paidCustomerTrialResponse.json() as {
+      cards: Array<{ id: string }>;
+      accessType: string;
+      planId: string;
+      cardLimit: number;
+      maxPlayers: number;
+    };
+    assert.equal(paidCustomerTrial.accessType, "trial");
+    assert.equal(paidCustomerTrial.planId, "free-trial");
+    assert.equal(paidCustomerTrial.cardLimit, 10);
+    assert.equal(paidCustomerTrial.maxPlayers, 4);
+    assert.deepEqual(
+      paidCustomerTrial.cards.map((card) => card.id),
+      cards.slice(0, 10).map((card) => card.id),
+    );
+
     await db.prepare(`
       INSERT INTO customer_account_status (uid, status, reason, operator_uid)
       VALUES ('customer-1', 'suspended', 'test suspension', 'admin-1')
