@@ -1,15 +1,11 @@
 const CACHE_PREFIX = "judo-pwa-";
-const CURRENT_CACHE = `${CACHE_PREFIX}v7`;
+const CURRENT_CACHE = `${CACHE_PREFIX}v8`;
 const APP_ASSETS = [
   "/offline.html",
   "/manifest.webmanifest",
-  "/admin-manifest.webmanifest",
   "/icons/judo-180.png",
   "/icons/judo-192.png",
   "/icons/judo-512.png",
-  "/icons/judo-admin-180.png",
-  "/icons/judo-admin-192.png",
-  "/icons/judo-admin-512.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -86,7 +82,9 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const requestedUrl = new URL(event.notification.data?.url || "/admin.html", self.location.origin);
-  const target = requestedUrl.origin === self.location.origin ? requestedUrl.href : "/admin.html";
+  const target = requestedUrl.origin === self.location.origin && requestedUrl.pathname === "/admin.html"
+    ? requestedUrl.href
+    : new URL("/admin.html", self.location.origin).href;
   event.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
     const client = clients.find((candidate) => candidate.url.split("#")[0] === target.split("#")[0]);
     if (client && "navigate" in client) {

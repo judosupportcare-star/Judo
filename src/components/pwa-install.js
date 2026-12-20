@@ -46,6 +46,27 @@ export async function registerJudoServiceWorker() {
   }
 }
 
+export async function registerJudoAdminServiceWorker() {
+  if (!window.isSecureContext || !("serviceWorker" in navigator)) {
+    return null;
+  }
+  try {
+    const registration = await navigator.serviceWorker.register("/admin-service-worker.js", {
+      scope: "/admin.html",
+      updateViaCache: "none",
+    });
+    try {
+      await registration.update();
+    } catch (error) {
+      console.warn("Could not check for a JUDO Admin offline app update.", error);
+    }
+    return registration;
+  } catch (error) {
+    console.error("Could not register the JUDO Admin offline app service worker.", error);
+    return null;
+  }
+}
+
 export function adminPwaInstallDialogMarkup() {
   return `
     <dialog class="admin-pwa-install-dialog" data-admin-pwa-install-dialog aria-labelledby="admin-pwa-install-title">

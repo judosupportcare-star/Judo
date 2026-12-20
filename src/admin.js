@@ -13,13 +13,13 @@ import { getFunctions, httpsCallable } from "firebase/functions";
 import {
   adminPwaInstallDialogMarkup,
   initializeAdminPwaInstallExperience,
-  registerJudoServiceWorker,
+  registerJudoAdminServiceWorker,
 } from "./components/pwa-install.js";
 import { initializeAdminDashboard } from "./admin/dashboard.js";
 import { getCustomerIdentityEndpoint } from "./components/customer-auth.js";
 
 const app = document.querySelector("#admin-app");
-void registerJudoServiceWorker();
+void registerJudoAdminServiceWorker();
 
 if (!app) {
   throw new Error("The JUDO admin application root was not found.");

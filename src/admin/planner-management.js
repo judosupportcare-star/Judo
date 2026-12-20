@@ -1,5 +1,6 @@
 import { getIdToken } from "firebase/auth";
 import { getCustomerIdentityEndpoint } from "../components/customer-auth.js";
+import { registerJudoAdminServiceWorker } from "../components/pwa-install.js";
 import { initializeAdminSelectionMode } from "./selection-mode.js";
 
 const workerIdentityPath = "/v1/customer/identity";
@@ -503,9 +504,9 @@ export function initializePlannerManagement(root, { user, role }) {
       if (typeof config.publicKey !== "string") {
         throw new Error("Web Push configuration is incomplete.");
       }
-      let registration = await navigator.serviceWorker.getRegistration("/");
+      const registration = await registerJudoAdminServiceWorker();
       if (!registration) {
-        registration = await navigator.serviceWorker.register("/service-worker.js", { scope: "/" });
+        throw new Error("The JUDO Admin service worker could not be registered.");
       }
       if (Notification.permission === "denied") {
         throw new Error("Notifications are blocked by this browser. Allow them in browser settings first.");
@@ -527,6 +528,15 @@ export function initializePlannerManagement(root, { user, role }) {
         method: "POST",
         body: pushSubscription.toJSON(),
       });
+      const legacyRegistration = await navigator.serviceWorker.getRegistration("/");
+      const legacySubscription = await legacyRegistration?.pushManager.getSubscription() ?? null;
+      if (legacySubscription && legacySubscription.endpoint !== pushSubscription.endpoint) {
+        await request(user, "/v1/admin/push-subscriptions", {
+          method: "DELETE",
+          body: { endpoint: legacySubscription.endpoint },
+        });
+        await legacySubscription.unsubscribe();
+      }
       pushButton.textContent = "Disable push reminders";
       setPushStatus("Push reminders are enabled for this browser.", "success");
     } catch (error) {
@@ -542,20 +552,30 @@ export function initializePlannerManagement(root, { user, role }) {
   async function disablePush() {
     pushButton.disabled = true;
     try {
-      if (!pushSubscription) {
-        const registration = await navigator.serviceWorker.getRegistration("/");
-        pushSubscription = await registration?.pushManager.getSubscription() ?? null;
-      }
-      if (!pushSubscription) {
+      const registrations = await Promise.all([
+        navigator.serviceWorker.getRegistration("/admin.html"),
+        navigator.serviceWorker.getRegistration("/"),
+      ]);
+      const uniqueRegistrations = [...new Map(registrations
+        .filter((registration) => registration !== undefined)
+        .map((registration) => [registration.scope, registration])).values()];
+      const subscriptions = await Promise.all(uniqueRegistrations.map((registration) => registration.pushManager.getSubscription()));
+      const uniqueSubscriptions = [...new Map([
+        ...subscriptions.filter((subscription) => subscription !== null),
+        ...(pushSubscription ? [pushSubscription] : []),
+      ].map((subscription) => [subscription.endpoint, subscription])).values()];
+      if (uniqueSubscriptions.length === 0) {
         pushButton.textContent = "Enable push reminders";
         setPushStatus("Push reminders are not enabled in this browser.");
         return;
       }
-      await request(user, "/v1/admin/push-subscriptions", {
-        method: "DELETE",
-        body: { endpoint: pushSubscription.endpoint },
-      });
-      await pushSubscription.unsubscribe();
+      for (const subscription of uniqueSubscriptions) {
+        await request(user, "/v1/admin/push-subscriptions", {
+          method: "DELETE",
+          body: { endpoint: subscription.endpoint },
+        });
+        await subscription.unsubscribe();
+      }
       pushSubscription = null;
       pushButton.textContent = "Enable push reminders";
       setPushStatus("Push reminders are disabled for this browser.", "success");
