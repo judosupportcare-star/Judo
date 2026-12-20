@@ -526,14 +526,12 @@ h2 em { color: var(--red); font-weight: 500; }
 .review-mood-button:nth-child(3) svg { animation-delay: -1.1s; }
 .review-mood-button:nth-child(4) svg { animation-delay: -1.65s; }
 .review-mood-button:nth-child(5) svg { animation-delay: -2.2s; }
-.review-mood-button .review-face-head { fill: #ffd25e; stroke: #2b2420; stroke-width: 3; filter: drop-shadow(0 3px 0 rgba(78, 46, 22, .17)); }
-.review-mood-button .review-face-gloss { fill: #fff; opacity: .48; }
-.review-mood-button .review-face-brow, .review-mood-button .review-face-mouth { fill: none; stroke: #30241f; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.review-mood-button .review-face-mouth { stroke-width: 4.5; }
-.review-mood-button[data-review-rating="5"] .review-face-mouth { fill: #8d3932; }
-.review-mood-button .review-face-eye { fill: #30241f; stroke: #30241f; stroke-width: 3; }
-.review-mood-button[data-review-rating="5"] .review-face-eye { fill: none; stroke-width: 4; stroke-linecap: round; }
-.review-mood-button .review-face-cheek { fill: #ef6c67; opacity: .48; }
+.review-mood-button .review-face-head,
+.review-mood-button .review-face-gloss,
+.review-mood-button .review-face-brow,
+.review-mood-button .review-face-eye,
+.review-mood-button .review-face-cheek { display: none; }
+.review-mood-button .review-face-mouth { fill: none; stroke: #171615; stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
 .review-mood-button:hover { z-index: 1; transform: translateY(-3px) rotate(-1deg); filter: saturate(1.08); }
 .review-mood-button:nth-child(even):hover { transform: translateY(-3px) rotate(1deg); }
 .review-mood-button.is-selected { z-index: 2; transform: translateY(-4px) scale(1.035); border-color: var(--judo-red); box-shadow: 0 7px 0 var(--reaction-shadow), 0 0 0 2px rgba(198, 40, 47, .12); animation: reaction-select .38s cubic-bezier(.2, 1.4, .4, 1) both; }
@@ -551,13 +549,6 @@ h2 em { color: var(--red); font-weight: 500; }
   .review-mood-button:nth-child(3) svg { animation-delay: -1.2s; }
   .review-mood-button:nth-child(4) svg { animation-delay: -1.8s; }
   .review-mood-button:nth-child(5) svg { animation-delay: -2.4s; }
-  .review-mood-button .review-face-head,
-  .review-mood-button .review-face-gloss,
-  .review-mood-button .review-face-brow,
-  .review-mood-button .review-face-eye,
-  .review-mood-button .review-face-cheek { display: none; }
-  .review-mood-button .review-face-mouth { fill: none; stroke: #171615; stroke-width: 5.5; }
-  .review-mood-button[data-review-rating="5"] .review-face-mouth { fill: none; }
   .review-mood-button span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
   .review-mood-button:hover { transform: translateY(-4px) scale(1.04); border-color: #aaa59e; background: #fff; filter: none; }
   .review-mood-button.is-selected { transform: scale(1.08); border-color: var(--judo-red); background: #fff; box-shadow: 0 0 0 6px rgba(198, 40, 47, .1), 0 10px 24px rgba(24, 24, 23, .1); animation: desktop-reaction-select .48s cubic-bezier(.2, 1.5, .4, 1) both; }

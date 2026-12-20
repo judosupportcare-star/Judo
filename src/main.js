@@ -81,7 +81,10 @@ import {
   DEFAULT_HOW_TO_PLAY_CONTENT,
   renderHowToPlay,
 } from "./components/how-to-play.js";
-import { renderPenaltyCardArtwork } from "./components/penalty-card-content.js";
+import {
+  PENALTY_CARD_TEMPLATE_URL,
+  renderPenaltyCardArtwork,
+} from "./components/penalty-card-content.js";
 import {
   createSocialLinkElement,
   DEFAULT_INSTAGRAM_URL,
@@ -1369,6 +1372,7 @@ function renderPublicSupport(support) {
 
 let publishedOffers = [];
 let publishedPenaltyCards = [];
+let isPenaltyCardTemplatePreloadStarted = false;
 let subscriptionPlanCatalogLoaded = false;
 
 function applyPublicContent(content) {
@@ -2188,6 +2192,13 @@ function initOnlineAccess() {
   }
 
   function renderGameTurn() {
+    if (!isPenaltyCardTemplatePreloadStarted) {
+      const penaltyCardTemplate = new Image();
+      penaltyCardTemplate.fetchPriority = "low";
+      penaltyCardTemplate.src = PENALTY_CARD_TEMPLATE_URL;
+      isPenaltyCardTemplatePreloadStarted = true;
+    }
+
     const playerIndex = gameState.currentPlayerIndex;
     const pendingChoice = gameState.pendingChoice;
     const currentChallenge = gameState.challengeDeck[gameState.challengeIndex];
@@ -3021,10 +3032,13 @@ function initOnlineAccess() {
     gamePenaltyViewPlansButton.hidden = true;
     gamePenaltyConfirmButton.hidden = false;
     gamePenaltyConfirmButton.disabled = false;
-    if (activeGameAccess?.accessType === "trial") {
+    let activePlan = subscriptionPlans.find((plan) => plan.id === activeGameAccess?.planId);
+    if (activeGameAccess?.accessType === "trial"
+      && typeof activePlan?.penaltyCardsEnabled !== "boolean") {
       isCheckingPenaltyAccess = true;
       try {
         setFreeTrialSettings(await fetchFreeTrialSettings());
+        activePlan = subscriptionPlans.find((plan) => plan.id === activeGameAccess?.planId);
       } catch (error) {
         console.warn("Could not refresh Free Trial Penalty Card access.", error);
         gamePenaltyStatus.textContent = "Could not verify Penalty Card access right now. Please try again later.";
@@ -3037,7 +3051,6 @@ function initOnlineAccess() {
         isCheckingPenaltyAccess = false;
       }
     }
-    const activePlan = subscriptionPlans.find((plan) => plan.id === activeGameAccess?.planId);
     const planAccessType = activeGameAccess?.accessType === "subscription"
       || activeGameAccess?.accessType === "trial";
     if ((activeGameAccess?.accessType === "subscription"
