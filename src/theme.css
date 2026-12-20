@@ -3256,3 +3256,144 @@ body.question-modal-open {
     overflow-wrap: normal;
   }
 }
+
+@media (max-width: 760px) {
+  #admin-app .dashboard-shell {
+    width: 100%;
+    min-height: 100vh;
+    margin: 0;
+    padding: 8px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    border: 0;
+    border-radius: 0;
+  }
+
+  #admin-app .dashboard-shell .dashboard-sidebar {
+    position: relative;
+    top: auto;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  #admin-app .dashboard-shell .dashboard-brand {
+    position: relative;
+    top: auto;
+    padding: 0;
+    background: none;
+    font-size: 22px;
+  }
+
+  #admin-app .dashboard-shell .dashboard-nav {
+    width: 100%;
+    min-height: 0;
+    margin-top: 10px;
+    padding: 2px 0 6px;
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+
+  #admin-app .dashboard-shell .dashboard-nav-group {
+    display: contents;
+  }
+
+  #admin-app .dashboard-shell .dashboard-nav-group-label {
+    display: none;
+  }
+
+  #admin-app .dashboard-shell .dashboard-nav-sublist {
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex: 0 0 auto;
+    gap: 6px;
+    border: 0;
+  }
+
+  #admin-app .dashboard-shell .dashboard-nav-item,
+  #admin-app .dashboard-shell .dashboard-nav-subitem {
+    min-width: max-content;
+    min-height: 38px;
+    padding: 0 12px;
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  #admin-app .dashboard-shell .dashboard-sidebar-footer {
+    margin-top: 8px;
+    padding: 8px 0 0;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 8px;
+  }
+
+  #admin-app .dashboard-shell .dashboard-user-email {
+    min-width: 0;
+    grid-column: 1;
+    grid-row: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #admin-app .dashboard-shell .dashboard-user-role {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  #admin-app .dashboard-shell .dashboard-sign-out {
+    margin: 0;
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    justify-self: end;
+  }
+
+  #admin-app .dashboard-shell .dashboard-sidebar-install {
+    width: 100%;
+    margin-top: 4px;
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+
+  #admin-app .dashboard-main {
+    min-height: 0;
+  }
+
+  #admin-app .dashboard-topbar {
+    position: sticky;
+    top: 8px;
+    min-height: 52px;
+    padding: 7px 10px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+  }
+
+  #admin-app .dashboard-market-tabs,
+  #admin-app .dashboard-clock {
+    display: none;
+  }
+
+  #admin-app .dashboard-topbar-actions {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  #admin-app .dashboard-content {
+    width: 100%;
+    max-width: none;
+    padding: 14px 4px 24px;
+  }
+}
