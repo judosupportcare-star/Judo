@@ -6,7 +6,7 @@ export function pwaInstallDialogMarkup() {
     <dialog class="pwa-install-dialog" data-pwa-install-dialog aria-labelledby="pwa-install-title">
       <section class="pwa-install-panel">
         <button class="pwa-install-close" type="button" data-pwa-install-dismiss aria-label="Close install prompt">×</button>
-        <img class="pwa-install-icon" src="/icons/judo-192.png" alt="" width="72" height="72">
+        <img class="pwa-install-icon" src="/icons/judo-christmas-192.png" alt="" width="72" height="72">
         <p class="eyebrow"><span class="eyebrow-dot"></span> JUDO / TAKE IT WITH YOU</p>
         <h2 id="pwa-install-title">Make room for<br><em>more JUDO.</em></h2>
         <p class="pwa-install-copy">Install JUDO for a quick, full-screen way to get back to your games. Your subscription stays protected by your account.</p>

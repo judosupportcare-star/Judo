@@ -1,12 +1,12 @@
 const CACHE_PREFIX = "judo-pwa-";
-const CURRENT_CACHE = `${CACHE_PREFIX}v5`;
+const CURRENT_CACHE = `${CACHE_PREFIX}v6`;
 const APP_ASSETS = [
   "/offline.html",
   "/manifest.webmanifest",
   "/admin-manifest.webmanifest",
-  "/icons/judo-180.png",
-  "/icons/judo-192.png",
-  "/icons/judo-512.png",
+  "/icons/judo-christmas-180.png",
+  "/icons/judo-christmas-192.png",
+  "/icons/judo-christmas-512.png",
   "/icons/judo-admin-180.png",
   "/icons/judo-admin-192.png",
   "/icons/judo-admin-512.png",
