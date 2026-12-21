@@ -223,6 +223,7 @@ export async function getDashboardOverview(db, data, report = null, firestore = 
   } : null;
 
   return {
+    generatedAt: report?.generatedAt,
     customers: {
       total: Number(totalCustomers.data().count ?? 0),
       new: newCustomers,

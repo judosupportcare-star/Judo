@@ -95,6 +95,7 @@ test("dashboard uses actual Firestore customer/report records and verified Worke
 
   const result = await getDashboardOverview({}, filters, report, createFakeFirestoreApi(collections));
 
+  assert.equal(result.generatedAt, report.generatedAt);
   assert.equal(result.customers.total, 2);
   assert.equal(result.customers.new, 1);
   assert.equal(result.customers.previousNew, 1);
