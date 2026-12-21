@@ -1,5 +1,4 @@
 const dismissedKey = "judo.pwa.install-dismissed.v1";
-const installedKey = "judo.pwa.installed.v1";
 
 export function pwaInstallDialogMarkup() {
   return `
@@ -103,25 +102,18 @@ export function initializeAdminPwaInstallExperience(root) {
   }
 
   let deferredInstallPrompt = null;
-  const installedKey = "judo.admin.pwa.installed.v1";
+  let installedThisPage = false;
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent)
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const isInstalled = () => {
     try {
-      return navigator.standalone === true
-        || window.matchMedia("(display-mode: standalone)").matches
-        || localStorage.getItem(installedKey) === "true";
+      return installedThisPage
+        || navigator.standalone === true
+        || window.matchMedia("(display-mode: standalone)").matches;
     } catch (error) {
       console.warn("Could not detect the JUDO Admin installed-app state.", error);
       return navigator.standalone === true
         || window.matchMedia("(display-mode: standalone)").matches;
-    }
-  };
-  const saveInstalledState = () => {
-    try {
-      localStorage.setItem(installedKey, "true");
-    } catch (error) {
-      console.warn("Could not save the JUDO Admin installed-app state.", error);
     }
   };
   const installTriggers = () => [...root.querySelectorAll("[data-admin-pwa-install]")];
@@ -182,7 +174,7 @@ export function initializeAdminPwaInstallExperience(root) {
 
   window.addEventListener("appinstalled", () => {
     deferredInstallPrompt = null;
-    saveInstalledState();
+    installedThisPage = true;
     updateInstallTriggers();
     if (dialog.open) dialog.close();
   });
@@ -208,7 +200,7 @@ export function initializeAdminPwaInstallExperience(root) {
       await installPrompt.prompt();
       const choice = await installPrompt.userChoice;
       if (choice?.outcome === "accepted") {
-        saveInstalledState();
+        installedThisPage = true;
         updateInstallTriggers();
         dialog.close();
       } else {
@@ -245,6 +237,7 @@ export function initializePwaInstallExperience() {
   }
 
   let deferredInstallPrompt = null;
+  let installedThisPage = false;
   const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent)
     || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   const readPreference = (key) => {
@@ -264,9 +257,9 @@ export function initializePwaInstallExperience() {
   };
   const isInstalled = () => {
     try {
-      return navigator.standalone === true
-        || window.matchMedia("(display-mode: standalone)").matches
-        || readPreference(installedKey) === "true";
+      return installedThisPage
+        || navigator.standalone === true
+        || window.matchMedia("(display-mode: standalone)").matches;
     } catch (error) {
       console.warn("Could not detect the JUDO installed-app state.", error);
       return navigator.standalone === true;
@@ -309,7 +302,7 @@ export function initializePwaInstallExperience() {
   });
 
   window.addEventListener("appinstalled", () => {
-    savePreference(installedKey);
+    installedThisPage = true;
     if (dialog.open) dialog.close();
   });
 
@@ -366,7 +359,7 @@ export function initializePwaInstallExperience() {
       await installPrompt.prompt();
       const choice = await installPrompt.userChoice;
       if (choice?.outcome === "accepted") {
-        savePreference(installedKey);
+        installedThisPage = true;
         dialog.close();
       } else {
         dismiss();
